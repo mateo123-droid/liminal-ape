@@ -824,7 +824,10 @@ function gather(dt,t){holdPick(dt);const pts=[H,...hands.filter(h=>h.pos).map(h=
   if(p.ore){burst(p.m.position,6,p.m.material);if(--p.hp>0)continue;p.hp=3;const got=bag.pick*(bag.lucky?2:1);bag.loot+=got;say(`Mined ${got} loot`)}else if(p.card){bag.card=1;say('Keycard found! Take it to the vault',4)}else{bag.loot++;say('Loot +1. Recycle it in the lobby')}
   p.m.visible=false;p.wait=60;keep();show()}}
 // positional voice chat
-button('MIC',20,-2.3,77.9,3.142,async()=>{try{sound();if(mic){const t=mic.getAudioTracks()[0];t.enabled=!t.enabled;say(t.enabled?'Mic on':'Mic muted')}else{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});say('Mic on')}}catch(e){say('Microphone blocked or unavailable',4)}},'#046').scale.setScalar(1.8);
+const micBtn=button('MIC: OFF',39,-2.6,65.74,0,async()=>{try{sound();if(mic){const t=mic.getAudioTracks()[0];t.enabled=!t.enabled;micBtn.set([t.enabled?'MIC: ON':'MIC: OFF']);say(t.enabled?'Mic on':'Mic muted')}else{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});micBtn.set(['MIC: ON']);say('Mic on')}}catch(e){say('Microphone blocked or unavailable',4)}},'#046');micBtn.scale.setScalar(2.4);
+// raised button plate with a microphone on it
+part(boxG,mat(0x1c1e22),39,-2.45,65.72,1.15,.95,.04,scene);
+part(cyl,mat(0x8d949c),39,-2.24,65.8,.07,.14,.07,scene);part(low,mat(0x8d949c),39,-2.17,65.8,.07,.07,.07,scene);part(low,mat(0x8d949c),39,-2.31,65.8,.07,.07,.07,scene);part(cyl,mat(0x1c1e22),39,-2.37,65.8,.018,.08,.018,scene);
 const voices={};
 function hear(id,stream){const a=new Audio();a.srcObject=stream;a.muted=true;a.play().catch(()=>{});const p=ac.createPanner();p.panningModel='HRTF';p.refDistance=2;p.rolloffFactor=1.5;ac.createMediaStreamSource(stream).connect(p).connect(ac.destination);voices[id]=p}
 function voice(){if(!ac)return;const P2=peer;if(P2&&!P2.vc){P2.vc={};P2.on('call',c=>{c.answer();c.on('stream',st=>hear(c.peer,st))})}
