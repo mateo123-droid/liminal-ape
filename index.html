@@ -357,11 +357,11 @@ let me,meM;const others={};
 function dress(){if(me){drop(me);drop(meM)}const evil=mode=='monster';me=monkey(look,scene,evil);meM=monkey(look,mirror,evil);me.head.visible=false}dress();
 
 // ---- signs, portals, shop, terminal, leaderboard ----
-sign(['ECHO APE RESEARCH FACILITY'],10,1.2,36,-.5,60.05,0,'#ffd36b');
+sign(['SITE E: ABANDONED','DO NOT FEED THE ECHO'],10,1.4,36,-.5,60.05,0,'#d8ff6b','#101408');
 for(const[x,c,t]of[[27,'#ff4a3a','MONSTER'],[45,'#55b8ff','EXPLORE']]){sign([t,x<36?'be the Hollow':'walk in'],3,.9,x,x<36?-1.3:-1,60.06,0,c);const p=new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.5),new THREE.MeshBasicMaterial({color:c}));p.position.set(x,-2.75,60.04);scene.add(p);const d=p.clone();d.material=new THREE.MeshBasicMaterial({color:0x050505});d.scale.set(.85,.9,1);d.position.z=60.05;scene.add(d)}
-sign(['COSMETICS SHOP','everything is free'],5,1.2,12.06,-1.4,65,1.571,'#7dffb0');
-sign(['ARMORY'],4,.8,59.94,-1.6,65,-1.571,'#ff9ad5');
-sign(['MIRROR'],3,.5,36,-.65,77.8,3.142);
+sign(['STAFF LOCKERS','take what they left'],5,1.2,12.06,-1.4,65,1.571,'#7dffb0');
+sign(['SECURITY'],4,.8,59.94,-1.6,65,-1.571,'#ff9ad5');
+sign(['OBSERVATION'],3,.5,36,-.65,77.8,3.142);
 const board=sign(['TOP HOLLOWS'],4,2.4,48,-2,77.95,3.142,'#ffd36b'),term=sign(['TERMINAL'],1.4,.8,27,-2.85,76.74,3.142,'#6f6','#021');
 const buttons=[];
 function button(label,x,y,z,ry,fn,color='#222'){const o=sign([label],.42,.2,x,y,z,ry,'#fff',color);o.fn=fn;buttons.push(o);return o}
@@ -385,20 +385,45 @@ const basic=(c,o)=>new THREE.MeshBasicMaterial({color:c,...o}),boxG=new THREE.Bo
 const addG=(c,op)=>basic(c,{map:glow.map,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
 function halo(c,x,y,z,w,h,rx=0,ry=0,op=1){const o=part(flat,addG(c,op),x,y,z,w,h,1,scene);o.rotation.x=rx;o.rotation.y=ry;return o}
 const Y=-4,P=(g,m,x,y,z,a,b,c)=>part(g,m,x,y,z,a,b,c,scene),block=(x,z,r,h=3)=>solids.push([x-r,x+r,z-r,z+r,Y,Y+h]);
-const beam=mat(0x6d767d),dark=mat(0x2b3035),orange=mat(0xc8641c),blue=mat(0x1f5fbf),crate=mat(0x6e6a4a),cyan=basic(0x7fe8ff),white2=basic(0xeaf6ff);
+const beam=mat(0x5a6058),dark=mat(0x252a28),orange=mat(0x9a6a18),blue=mat(0x36443e),crate=mat(0x6e6a4a),cyan=basic(0x7dff9a),white2=basic(0xc4d8c8);
 // catwalks with railings along both ends
 for(const[x,rail]of[[13.5,15],[58.5,57]]){P(boxG,beam,x,Y+2.15,69,3,.1,18);solids.push([x-1.5,x+1.5,60,78,Y+2.1,Y+2.2]);
  for(let z=60.5;z<78;z+=2.5)P(stick,dark,rail,Y+2.7,z,.05,1,.05);P(stick,orange,rail,Y+3.2,69,.06,18,.06).rotation.x=1.571;
  for(const z of[63,75]){P(stick,dark,rail,Y+1.1,z,.12,2.2,.12);block(rail,z,.15,2)}}
-// reactor core in the middle of the hall
-P(brim,dark,36,Y+.25,66.5,1.4,.5,1.4);P(brim,cyan,36,Y+2.2,66.5,.55,3.6,.55);P(brim,dark,36,Y+4.25,66.5,1.4,.5,1.4);
-for(let i=0;i<6;i++){const a=i*1.047;P(stick,beam,36+Math.cos(a)*.95,Y+2.2,66.5+Math.sin(a)*.95,.07,3.8,.07)}
-halo(0x40c8ff,36,Y+2.2,66.5,4,5,0,0,.6);halo(0x40c8ff,36,Y+.03,66.5,8,8,-1.571,0,.6);block(36,66.5,1.35,4.5);
+// Subject E's broken containment tank in the middle of the hall
+const glassy=basic(0x9fffd0,{transparent:true,opacity:.35,depthWrite:false}),claw=basic(0xc01808),paper=mat(0xcfc8b0);
+P(brim,dark,36,Y+.25,66.5,1.4,.5,1.4);P(brim,cyan,36,Y+.52,66.5,1.15,.04,1.15);P(brim,dark,36,Y+4.25,66.5,1.4,.5,1.4);
+for(let i=0;i<14;i++){const a=i*.449,h=.25+R()*.9,top=R()*.8+.2,x=36+Math.cos(a)*1.1,z=66.5+Math.sin(a)*1.1;
+ P(spike,glassy,x,Y+.5+h/2,z,.22,h,.04).rotation.y=-a;P(spike,glassy,x,Y+4-top/2,z,.2,top,.04).rotation.set(Math.PI,-a,0);
+ const d=1.5+R()*1.6;P(spike,glassy,36+Math.cos(a+.2)*d,Y+.04,66.5+Math.sin(a+.2)*d,.08,.3,.02).rotation.set(1.571,0,R()*6)}
+for(const[x,z]of[[-.6,.8],[.4,-.5],[.9,.6]])P(stick,beam,36+x,Y+2.9,66.5+z,.05,2.2,.05).rotation.z=x*.5;
+halo(0x50ff80,36,Y+1.6,66.5,3.5,4,0,0,.4);halo(0x50ff80,36,Y+.03,66.5,7,7,-1.571,0,.5);block(36,66.5,1.35,4.5);
+// escaped ape's trail: green footprints and claw marks
+for(let i=0;i<9;i++)P(low,cyan,36+(i%2?.25:-.25)+i*.3,Y+.015,64.6-i*.42,.13,.008,.18);
+for(const x of[32.6,39.9])for(let i=0;i<4;i++)P(boxG,claw,x+i*.16,Y+2,60.07,.04,.9,.02).rotation.z=.5;
+// lab benches, a tipped table and scattered notes
+for(const[x,z]of[[29.5,69],[43,69.5]]){P(boxG,beam,x,Y+.85,z,2.2,.08,.9);for(const d of[-1,1])P(boxG,dark,x+d,Y+.42,z,.08,.84,.8);
+ for(let i=0;i<4;i++){P(brim,glassy,x-.7+i*.45,Y+1.05,z,.08,.3,.08);P(brim,cyan,x-.7+i*.45,Y+.96,z,.06,.1,.06)}solids.push([x-1.1,x+1.1,z-.45,z+.45,Y,Y+.9])}
+P(boxG,beam,31.5,Y+.45,63.5,1.8,.9,.1).rotation.y=.4;solids.push([30.7,32.3,63.1,63.9,Y,Y+.9]);
+for(let i=0;i<24;i++)P(boxG,paper,28+R()*16,Y+.012+i*.0004,62+R()*9,.22,.008,.3).rotation.y=R()*6;
+// an empty cage, bars bent open
+for(let i=0;i<7;i++){const b=P(stick,beam,41.6+i*.3,Y+1,63,.04,2,.04);if(i==3||i==4){b.position.z+=.25;b.rotation.x=i==3?.45:.6}}
+for(const y of[.03,2])P(boxG,dark,42.5,Y+y,63,2.1,.07,.12);solids.push([41.5,43.5,62.85,63.15,Y,Y+2]);
+// hazard tape round the tank
+for(let i=0;i<24;i++){const a=i*.2618;P(boxG,i%2?dark:orange,36+Math.cos(a)*2.3,Y+.02,66.5+Math.sin(a)*2.3,.16,.015,.58).rotation.y=-a}
+// pipes, valves, server racks, crates of samples
+const rust=mat(0x6b3d22),led=[0x30ff60,0xff3020,0xffb020].map(c=>basic(c));
+for(const z of[60.25,77.75])for(const[y,r,m]of[[-.15,.11,rust],[-.45,.06,beam]]){P(stick,m,36,y,z,r,40,r).rotation.z=1.571;for(let x=17;x<57;x+=4)P(brim,dark,x,y,z,r*1.35,.14,r*1.35).rotation.z=1.571}
+for(const x of[25.5,46.5])for(let z=62;z<77;z+=5){P(ring,orange,x,.05,z,.22,.22,.3);P(stick,rust,x,.35,z,.06,.6,.06)}
+for(let k=0;k<4;k++){const x=53.5,z=64+k*2.2;P(boxG,dark,x,Y+1.1,z,.8,2.2,1);solids.push([x-.4,x+.4,z-.5,z+.5,Y,Y+2.2]);
+ for(let r=0;r<9;r++){P(boxG,beam,x-.41,Y+.3+r*.21,z,.02,.16,.86);for(let i=0;i<3;i++)P(boxG,led[(R()*3)|0],x-.43,Y+.3+r*.21,z-.3+i*.12,.01,.04,.05)}}
+for(let i=0;i<70;i++){const x=26+R()*22,z=61+R()*11;P(spike,i%3?dark:beam,x,Y+.04,z,.05+R()*.1,.07+R()*.08,.05+R()*.1).rotation.set(R()*3,R()*6,R()*3)}
+for(let i=0;i<9;i++){const x=24+i*3;P(boxG,i%2?orange:dark,x,Y+.06,60.12,1.5,.12,.06)}
 // ceiling ducts and strip lights
 for(const x of[22,50]){P(boxG,beam,x,.15,69,1,.6,18);for(let z=61;z<78;z+=2)P(boxG,dark,x,.15,z,1.1,.7,.12)}
-for(const x of[17,29,43,55])for(const z of[64,74]){P(boxG,white2,x,.45,z,.35,.05,3);halo(0xcfe8ff,x,.4,z,2,4,1.571,0,.45)}
+for(const x of[17,29,43,55])for(const z of[64,74]){if((x+z)%3==0){P(boxG,dark,x,.2,z,.35,.05,3).rotation.x=.22}else{P(boxG,white2,x,.45,z,.35,.05,3);halo(0xbfe8c8,x,.4,z,2,4,1.571,0,.3)}}
 // blue vending machines, lockers, crate stacks
-for(const[x,z]of[[22,60.6],[49,60.6],[56,60.6]]){P(boxG,blue,x,Y+1,z,1.3,2,.8);P(boxG,cyan,x-.15,Y+1.25,z+.41,.8,1,.02);block(x,z,.6,2)}
+for(const[x,z]of[[22,60.6],[49,60.6],[56,60.6]]){for(const y of[.2,2])P(brim,dark,x,Y+y,z,.55,.4,.55);P(brim,glassy,x,Y+1.1,z,.48,1.5,.48);P(low,blue,x,Y+1.15,z,.18,.3,.16);P(low,blue,x,Y+1.55,z,.13,.13,.13);halo(0x50ff80,x,Y+1.1,z+.55,1.6,2.2,0,0,.35);block(x,z,.6,2)}
 for(let i=0;i<6;i++){const x=50+i*1.1;P(boxG,i%2?beam:dark,x,Y+1,77.6,1.05,2,.6);P(boxG,orange,x+.3,Y+1.1,77.28,.06,.3,.03)}solids.push([49.4,56.1,77.2,78,Y,Y+2]);
 for(const[x,z]of[[58,61.5],[58,76.5]]){for(const[dx,h]of[[0,.5],[1.1,.5],[.5,1.5]]){P(boxG,crate,x+dx-.5,Y+h,z,1,1,1);P(boxG,dark,x+dx-.5,Y+h,z,1.03,.12,1.03)}block(x,z,1,2)}
 // shop counter and screen wall
@@ -411,6 +436,25 @@ button('INFECTION',36,Y+1,68.1,0,()=>startInfection(),'#a10f0f').scale.setScalar
 {const groups={},keep=new Set(buttons);for(const o of scene.children.slice(mark)){if(!o.isMesh||o.set||keep.has(o))continue;const m=o.material,k=[m.type,m.color.getHex(),m.map?.uuid,m.opacity].join();(groups[k]||(groups[k]=[])).push(o)}
 for(const list of Object.values(groups)){const data={position:[],normal:[],uv:[]};for(const o of list){o.updateMatrix();const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrix);for(const a in data){const q=g.attributes[a].array;for(let i=0;i<q.length;i++)data[a].push(q[i])}g.dispose();scene.remove(o)}
  const g=new THREE.BufferGeometry();for(const a in data)g.setAttribute(a,new THREE.Float32BufferAttribute(data[a],a=='uv'?2:3));scene.add(new THREE.Mesh(g,list[0].material))}}
+
+// research logs: find all four
+const LOGS=[['LOG 1','Day 12. Subject E copies every sound we make.'],['LOG 2','Day 30. It learned our door codes by listening.'],['LOG 3','Day 41. The tank is cracking. It is smiling.'],['LOG 4','Day 42. If you hear your own voice, RUN.']],read=new Set();
+[[29.5,Y+1.2,69,3.142],[43,Y+1.2,69.5,3.142],[31.5,Y+1.15,63.5,.4],[40.9,Y+1.3,63,0]].forEach(([x,y,z,ry],i)=>button(LOGS[i][0],x,y,z,ry,()=>{read.add(i);say(LOGS[i][1]+(read.size==4?'  All logs found.':''),6)},'#253a2c'));
+const alarms=[[24,61],[48,61],[24,77],[48,77]].map(([x,z])=>{P(low,red,x,-.7,z,.22,.18,.22);return halo(0xff2010,x,-.9,z,3.5,3.5,0,0,.6)});
+
+// hanging cables that spark, steam vents, wall writing and the watcher
+const cables=[[31,63],[41,68],[33,74.5],[47,62.5]].map(([x,z])=>{const g=new THREE.Group();g.position.set(x,.5,z);scene.add(g);part(stick,dark,0,-.7,0,.03,1.4,.03,g);const f=part(low,basic(0xbfefff),0,-1.42,0,.05,.05,.05,g),h=part(flat,addG(0x70d0ff,.9),0,-1.42,0,.9,.9,1,g);return{g,f,h,x}});
+const cloud=(n,c,size,op)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));const o=new THREE.Points(g,new THREE.PointsMaterial({color:c,size,map:glow.map,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false}));o.frustumCulled=false;scene.add(o);return o};
+const steam=cloud(90,0x9fb8b0,.55,.16),bubbles=cloud(40,0x80ffb0,.14,.8),sparks=cloud(48,0xffd080,.09,1),VENTS=[[26,61],[46,75.5],[19,70]];
+for(const[t,x,y,z,ry,w]of[['IT LEARNED OUR VOICES',30,-1.75,60.09,0,4],['DON\'T ANSWER IT',43,-1.9,60.09,0,3],['\u2623 BIOHAZARD',50,-.75,60.09,0,2.4]]){const o=sign([t],w,.45,x,y,z,ry,'#ff2a1a','#000');o.material.transparent=true;o.material.blending=THREE.AdditiveBlending;o.material.depthWrite=false}
+const watcher=new THREE.Group();watcher.position.set(36,-.55,77.7);scene.add(watcher);
+for(const d of[-1,1]){part(low,basic(0xffa020),d*.16,0,0,.06,.045,.02,watcher);part(flat,addG(0xff8000,.8),d*.16,0,-.03,.45,.35,1,watcher)}
+function labFx(t){const put=(o,f)=>{const a=o.geometry.attributes.position;for(let i=0;i<a.count;i++)a.setXYZ(i,...f(i));a.needsUpdate=true};
+ put(steam,i=>{const[x,z]=VENTS[i%3],k=(t*.35+i*.137)%1;return[x+Math.sin(i*7+t)*k*.5,Y+.1+k*2.6,z+Math.cos(i*5+t)*k*.5]});
+ put(bubbles,i=>{const k=(t*.25+i*.071)%1;return[36+Math.sin(i*9)*.8,Y+.6+k*3.4,66.5+Math.cos(i*13)*.8]});
+ cables.forEach((c,j)=>{c.g.rotation.z=Math.sin(t*1.3+j*2)*.12;c.f.visible=c.h.visible=Math.sin(t*23+j*5)*Math.sin(t*3.1+j)>.45});
+ put(sparks,i=>{const j=i%4,c=cables[j],k=(t*1.8+i*.083)%1;return c.f.visible?[c.x+Math.sin(c.g.rotation.z)*1.42+Math.sin(i*11)*k*.7,-.92-k*k*1.8,c.g.position.z+Math.cos(i*7)*k*.7]:[0,-99,0]});
+ watcher.visible=t%11<6;watcher.scale.y=t%2.7<.12?.1:1;watcher.position.x=36+Math.sin(t*.22)*5}
 
 // ---- upper spawn, glass, blast doors, computer, quests ----
 const UPY=Y+2.2,steel3=mat(0x59646b);let up=true;
@@ -736,7 +780,7 @@ renderer.setAnimationLoop((time,frame)=>{xrFrame=frame;const dt=Math.min(clock.g
  if((msgT-=dt)<0)msg.textContent='';
  playing=menu.style.display=='none';if(playing){portals();infect(dt,time/1000);bunker(dt);game(dt,time/1000);monster(dt,time/1000);dread(dt)}social(dt);headsetText();
  homeBtn.style.display=playing&&!s&&mode!='lobby'?'block':'none';
- sky.intensity=mode=='lobby'?1.05:.55;
+ sky.intensity=mode=='lobby'?.7:.55;for(const o of alarms)o.material.opacity=.15+.55*Math.max(0,Math.sin(time/320));if(mode=='lobby')labFx(time/1000);
  fl=Math.random()<.05?(Math.random()<.5?.1:1):fl;U.fl.value=fl;fm.color.setScalar(.2+.8*fl);U.head.value.copy(H);U.dir.value.copy(F);
  if(hum){let d=99;for(const l of lamps)d=Math.min(d,Math.hypot(l.x-H.x,l.z-H.z));hum.gain.value=.015+.11/(1+d*d*.3)}
  renderer.render(scene,camera)});
