@@ -663,7 +663,7 @@ W(32,35.2,129.85,130.15);W(36.8,40,129.85,130.15);W(35.2,36.8,129.85,130.15,2.8)
 const d=slab(35.2,36.8,129.92,130.08,Y,Y+2.8,mat(0x8d9194)),knob=P(low,black,36.45,Y+1.25,129.82,.09,.09,.09);let open=false;
 sign(['Staff Only'],2.4,.5,36,Y+3.35,129.83,Math.PI,'#8affd8','#1a1c1f');
 const use=()=>{if(!myRole)return say('Staff Only: moderators and owners',4);open=!open;d.o.visible=knob.visible=!open;open?solids.splice(solids.indexOf(d.c),1):solids.push(d.c);if(ac)tone(70,45,ac.currentTime,1.2,.5,ac.destination,'sawtooth')};
-button('STAFF',34.7,Y+1.2,129.83,Math.PI,use,'#444');button('STAFF',34.7,Y+1.2,130.17,0,use,'#444');
+var staffBtns=[button('STAFF',34.7,Y+1.2,129.83,Math.PI,use,'#444'),button('STAFF',34.7,Y+1.2,130.17,0,use,'#444')];
 button('MOD PANEL',36,Y+1.4,134.7,Math.PI,()=>{if(!myRole)return say('Moderators and owners only');showPanel(!MD.open)},'#5a2a80').scale.setScalar(2.5);
 sign(['STAFF ROOM'],3,.7,36,Y+2.6,134.9,Math.PI,'#ffd21a')}
 // ---- moderators: only fingerprints of the codes are stored here, never the codes ----
@@ -679,8 +679,11 @@ function checkRole(c,d){const k=typeof d.key=='string'?d.key.slice(0,16):'';dele
  c.role=d.role=roleCache[k]||0;c.uid=String(d.uid||'')}
 function remove_(c,why){if(!c)return;if(c.open)c.send({cmd:why});setTimeout(()=>c.close(),300);conns=conns.filter(o=>o!=c);forget(c.peer)}
 // runs on the room host: is this person allowed to do that to that person?
-function order(cmd,to,rank){const c=conns.find(o=>o.peer==to);if(!c||rank<1||(c.role|0)>=rank||(cmd=='ban'&&rank<2))return false;
- if(cmd=='ban'&&c.uid){banned.push(c.uid);try{localStorage.setItem('echoape-banned',JSON.stringify(banned))}catch(e){}}
+const TIMES=[[30,'30 MIN'],[1440,'1 DAY'],[0,'FOREVER']];
+const isBanned=u=>banned.some(b=>typeof b=='string'?b==u:b.u==u&&Date.now()<b.t);
+function warned(){say('WARNING from a moderator: follow the rules or you may be banned',12);if(ac)tone(600,300,ac.currentTime,.8,.6,ac.destination,'square')}
+function order(cmd,to,rank,mins=MD.mins){const c=conns.find(o=>o.peer==to);if(!c||rank<1||(c.role|0)>=rank||(cmd=='ban'&&rank<2))return false;
+ if(cmd=='ban'&&c.uid){banned.push(mins?{u:c.uid,t:Date.now()+mins*60000}:c.uid);try{localStorage.setItem('echoape-banned',JSON.stringify(banned))}catch(e){}}
  remove_(c,cmd=='ban'?'banned':'kicked');return true}
 function gotKicked(why){const old=peer;peer=null;old?.destroy();Object.keys(others).forEach(forget);conns=[];status=why;say(why=='banned'?'You were banned from this room':'A moderator kicked you',6)}
 
@@ -968,7 +971,7 @@ function makeBoards(){bag.block=bag.block||[];
   if(myRole<(cmd=='ban'?2:1))return say(cmd=='ban'?'Only the owner can ban':'Log in on the computer first',4);
   if(!o)return say('Nobody selected');if(id=='host')return say('The room host cannot be removed',4);
   if((o.role|0)>=myRole)return say('You cannot remove them');
-  if(isHost)order(cmd,id,myRole);else for(const c of conns)if(c.open)c.send({cmd,to:id});say(`${cmd=='ban'?'Banned':'Kicked'} ${who(o)}`);lbT=0},col).scale.setScalar(1.8);
+  if(isHost)order(cmd,id,myRole);else for(const c of conns)if(c.open)c.send({cmd,to:id,mins:MD.mins});say(`${cmd=='ban'?'Banned':'Kicked'} ${who(o)}`);lbT=0},col).scale.setScalar(1.8);
  modAct('kick',-.45,'#a05a00');modAct('ban',.45,'#700');
  act('MUTE',-.45,'#640',(n,name)=>{muted2.has(n)?muted2.delete(n):muted2.add(n);say(`${name} ${muted2.has(n)?'muted':'unmuted'}`)});
  act('BLOCK',.45,'#822',(n,name)=>{const i=bag.block.indexOf(n);i<0?bag.block.push(n):bag.block.splice(i,1);keep();say(`${name} ${i<0?'blocked':'unblocked'}`)});
@@ -987,9 +990,9 @@ function join(n){room=n;const old=peer;peer=null;old?.destroy();Object.keys(othe
  if(!window.Peer){status='offline (solo)';return}
  const key='echoape-lobby-v2-'+n;status='connecting';let p=peer=new Peer(key);
  p.on('open',()=>{if(p!=peer)return;status='hosting';p.on('connection',c=>{if(conns.length>=19){c.on('open',()=>c.close());return}
-   c.on('open',()=>conns.push(c));c.on('data',d=>{if(!d||!conns.includes(c))return;if(d.cmd=='boom'){if((c.role|0)>0){if(d.to=='host')die();else{const t=conns.find(o=>o.peer==d.to);if(t&&t.open)t.send({cmd:'killed'})}}return}if(d.cmd=='kick'||d.cmd=='ban'){order(d.cmd,d.to,c.role|0);return}checkRole(c,d);if(banned.includes(c.uid)){remove_(c,'banned');return}if(receive(d,c.peer))for(const o of conns)if(o!=c&&o.open)o.send({...d,id:c.peer})});c.on('close',()=>{conns=conns.filter(o=>o!=c);forget(c.peer)})})});
+   c.on('open',()=>conns.push(c));c.on('data',d=>{if(!d||!conns.includes(c))return;if(d.cmd=='warn'){if((c.role|0)>0){if(d.to=='host')warned();else{const t=conns.find(o=>o.peer==d.to);if(t&&t.open)t.send({cmd:'warned'})}}return}if(d.cmd=='boom'){if((c.role|0)>0){if(d.to=='host')die();else{const t=conns.find(o=>o.peer==d.to);if(t&&t.open)t.send({cmd:'killed'})}}return}if(d.cmd=='kick'||d.cmd=='ban'){order(d.cmd,d.to,c.role|0,Math.max(0,+d.mins||0));return}checkRole(c,d);if(isBanned(c.uid)){remove_(c,'banned');return}if(receive(d,c.peer))for(const o of conns)if(o!=c&&o.open)o.send({...d,id:c.peer})});c.on('close',()=>{conns=conns.filter(o=>o!=c);forget(c.peer)})})});
  p.on('error',e=>{if(p!=peer)return;if(e.type!='unavailable-id'){status='offline (solo)';return}
-   p=peer=new Peer();isHost=false;p.on('open',()=>{const c=p.connect(key);c.on('open',()=>{conns=[c];status='joined';tries=0});c.on('data',d=>{if(p!=peer||!d)return;if(d.cmd=='kicked'||d.cmd=='banned')gotKicked(d.cmd);else if(d.cmd=='killed')die();else receive(d,d.id||'host')});
+   p=peer=new Peer();isHost=false;p.on('open',()=>{const c=p.connect(key);c.on('open',()=>{conns=[c];status='joined';tries=0});c.on('data',d=>{if(p!=peer||!d)return;if(d.cmd=='kicked'||d.cmd=='banned')gotKicked(d.cmd);else if(d.cmd=='killed')die();else if(d.cmd=='warned')warned();else receive(d,d.id||'host')});
     c.on('close',()=>{if(p==peer&&tries++<5)setTimeout(()=>join(room),500+Math.random()*1500)})});p.on('error',()=>status='room full or unreachable')})}
 const nums=(a,n)=>Array.isArray(a)&&a.length==n&&a.every(Number.isFinite);
 function receive(d,id){if(!d||!nums(d.p,7)||!nums(d.l,3)||!nums(d.r,3)||!nums(d.k,6))return false;
@@ -1290,12 +1293,12 @@ function modeAnims(dt,t){const key=mode=='lobby'?'lobby':round?'round':hunt.on?'
  pedestals(dt,t);cardStep(dt)}
 
 // ---- mod panel: fly, speed, RPG, ban hammer ----
-const MD={bits:[],cool:0,fly:false,fast:false,item:'',open:false,btns:[],rockets:[],held:null,was:[0,0]};
+const MD={mins:30,bits:[],cool:0,fly:false,fast:false,item:'',open:false,btns:[],rockets:[],held:null,was:[0,0]};
 const panel=(label,col2,row,fn,col)=>{const o=button(label,0,0,0,0,()=>{fn();refresh()},col);buttons.pop();o.visible=false;o.scale.set(1.35,.8,1);o.userData={col2,row,label};MD.btns.push(o);return o};
 const head2=sign(['MOD MENU'],1.16,.2,0,0,0,0,'#ffd21a','#241038');head2.visible=false;
 function refresh(){head2.set(['MOD MENU: '+ROLE[myRole],'Players: '+(1+Object.keys(others).length)]);
  for(const o of MD.btns){const l=o.userData.label,on={FLY:MD.fly,SPEED:MD.fast}[l],item={RPG:'rpg','KICK HAMMER':'kick','BAN HAMMER':'ham'}[l];
-  o.set([on!==undefined?l+(on?': ON':': OFF'):item&&MD.item==item?'> '+l+' <':l])}}
+  o.set([l=='BAN TIME'?'BAN: '+TIMES.find(t=>t[0]==MD.mins)[1]:on!==undefined?l+(on?': ON':': OFF'):item&&MD.item==item?'> '+l+' <':l])}}
 function showPanel(on){MD.open=on&&!!myRole;if(MD.open){const h=headPos(),f=v(0,0,-1).applyQuaternion(headQuat()).setY(0).normalize(),yaw=Math.atan2(-f.x,-f.z);
  const side=v(-f.z,0,f.x),base=h.clone().addScaledVector(f,1.2);head2.position.copy(base);head2.position.y+=.38;head2.rotation.y=yaw;refresh();
  for(const o of MD.btns){o.position.copy(base).addScaledVector(side,o.userData.col2*.3);o.position.y+=.17-o.userData.row*.19;o.rotation.y=yaw}}
@@ -1333,18 +1336,24 @@ panel('BAN HAMMER',-1,2,()=>equip('ham'),'#700');
 panel('PUT AWAY',1,2,()=>{if(MD.item)equip(MD.item)},'#444');
 panel('LOBBY',-1,3,()=>{toLobby();showPanel(false)},'#14507a');
 panel('STAFF ROOM',1,3,()=>{toLobby();go(36,Y,132.5);showPanel(false)},'#5a2a80');
-panel('CLOSE',0,4,()=>showPanel(false),'#333');
+panel('WARN',-1,4,()=>{warn()},'#8a7000');
+panel('BAN TIME',1,4,()=>{MD.mins=TIMES[(TIMES.findIndex(t=>t[0]==MD.mins)+1)%3][0];say('Bans now last: '+TIMES.find(t=>t[0]==MD.mins)[1])},'#602020');
+panel('UNBAN ALL',-1,5,()=>{if(myRole<2)return say('Only the owner can unban');banned.length=0;try{localStorage.removeItem('echoape-banned')}catch(e){}say('Bans on this device cleared')},'#14603a');
+panel('CLOSE',1,5,()=>showPanel(false),'#333');
+function target(){const h=headPos(),f=v(0,0,-1).applyQuaternion(headQuat());let best=null,bd=3.5;for(const[id,o]of Object.entries(others)){const d=v(o.d.p[0],o.d.p[1],o.d.p[2]).sub(h),l=d.length();if(l<bd&&d.normalize().dot(f)>.5){best=[id,o];bd=l}}return best}
+function warn(){const t=target();if(!myRole)return;if(!t)return say('Face a player up close first');const[id,o]=t;
+ if(isHost){const c=conns.find(c=>c.peer==id);if(c&&c.open)c.send({cmd:'warned'})}else for(const c of conns)if(c.open)c.send({cmd:'warn',to:id});say('Warned '+who(o))}
 function useItem(){if(!myRole||!MD.item)return;const h=headPos(),f=v(0,0,-1).applyQuaternion(headQuat());
  if(MD.item=='rpg'){if(MD.cool>0)return;MD.cool=.8;const o=weapon('rpg');o.position.copy(h).addScaledVector(f,.5);o.position.y-=.15;o.quaternion.copy(headQuat());scene.add(o);
   for(const c of[...o.children])if(c.position.z>-.45)o.remove(c);MD.rockets.push({o,d:f,t:0});if(ac)tone(200,60,ac.currentTime,.4,.4,ac.destination,'sawtooth');return}
  let best=null,bd=3.5;for(const[id,o]of Object.entries(others)){const d=v(o.d.p[0],o.d.p[1],o.d.p[2]).sub(h),l=d.length();if(l<bd&&d.normalize().dot(f)>.5){best=[id,o];bd=l}}
  if(ac)tone(120,40,ac.currentTime,.2,.5,ac.destination,'square');if(!best)return say('Swing! Nobody in reach');
  const[id,o]=best,cmd=MD.item=='kick'?'kick':'ban';if(cmd=='ban'&&myRole<2)return say('Only the owner can ban');if(id=='host')return say('The room host cannot be removed',4);if((o.role|0)>=myRole)return say('You cannot remove them');
- if(isHost)order(cmd,id,myRole);else for(const c of conns)if(c.open)c.send({cmd,to:id});say((cmd=='ban'?'Banned ':'Kicked ')+who(o))}
+ if(isHost)order(cmd,id,myRole);else for(const c of conns)if(c.open)c.send({cmd,to:id,mins:MD.mins});say((cmd=='ban'?'Banned ':'Kicked ')+who(o))}
 const ui=(t,css,fn)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='display:none;position:fixed;right:12px;padding:12px 18px;z-index:5;'+css;b.onclick=()=>{fn();b.blur()};document.body.appendChild(b);return b};
 const modBtn=ui('MOD','top:calc(60px + env(safe-area-inset-top))',()=>showPanel(!MD.open)),useBtn=ui('USE','bottom:calc(24px + env(safe-area-inset-bottom))',useItem);
 addEventListener('keydown',e=>{if(e.code=='KeyM')showPanel(!MD.open);if(e.code=='KeyF')useItem()});
-function modStep(dt,s){modBtn.style.display=myRole&&playing&&!s?'block':'none';useBtn.style.display=MD.item&&playing&&!s?'block':'none';
+function modStep(dt,s){for(const o of staffBtns)o.visible=!!myRole;modBtn.style.display=myRole&&playing&&!s?'block':'none';useBtn.style.display=MD.item&&playing&&!s?'block':'none';
  let sx=0,sz=0;if(s)for(const src of s.inputSources){const g=src.gamepad;if(!g)continue;const L=src.handedness=='left',p=!!g.buttons[L?3:0]?.pressed,i=L?0:1;
   if(L){sx=g.axes[2]||0;sz=g.axes[3]||0}if(p&&!MD.was[i])L?showPanel(!MD.open):useItem();MD.was[i]=p}
  if(MD.fly&&myRole){const ix=mx+(keys.KeyD||0)-(keys.KeyA||0)+sx,iz=my+(keys.KeyS||0)-(keys.KeyW||0)+sz,f=v(0,0,-1).applyQuaternion(headQuat()),r=v(1,0,0).applyQuaternion(headQuat()),k=(MD.fast?9:4.5)*dt;
