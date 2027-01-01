@@ -256,6 +256,9 @@ function headPos(){const t=view();return t?v(t.position.x,t.position.y,t.positio
 function headQuat(){const t=view(),q=new THREE.Quaternion();if(!t)return camera.getWorldQuaternion(q);const o=t.orientation;return q.copy(rig.quaternion).multiply(new THREE.Quaternion(o.x,o.y,o.z,o.w))}
 // ---- movement: the same rules as Jungle Rush ----
 const EYE_HEIGHT=1,JUMP_BOOST=1.15,MAX_SPEED=7,GRAVITY=9.8,HAND_RADIUS=.07;
+// players from 4'5" to 6'7": eye level in metres for each end, and the eye level arms are tuned for
+const MIN_EYE=1.23,MAX_EYE=1.89,REF_EYE=1.58;
+let armScale=1;
 let heightOffset=0,needsCalibrate=true,hist=[],wasPlanted=false;
 const vel=v(0,0,0),ground=(x,z)=>at(Math.floor(x/S),Math.floor(z/S))=='r'?99:at(Math.floor(x/S),Math.floor(z/S))=='p'?-10:floorY(z,Math.floor(z/S));
 const clamp=(a,lo,hi)=>Math.max(lo,Math.min(hi,a)),wall=(x,z)=>!open(x,z)||at(x,z)=='r';
@@ -281,11 +284,11 @@ const ARM_STRETCH=.6; // the Hollow gets longer arms
 function reach(h){const head=headPos(),f=v(0,0,-1).applyQuaternion(headQuat()).setY(0);if(f.lengthSq()<.01)f.set(0,0,-1);f.normalize();
  const right=v(-f.z,0,f.x),side=h.src?.handedness=='left'?-1:1;
  const sh=head.addScaledVector(right,side*.19).addScaledVector(f,-.08);sh.y-=.23;
- const d=h.g.getWorldPosition(v(0,0,0)).sub(sh),x=THREE.MathUtils.smoothstep(d.length(),.3,.65);
+ const d=h.g.getWorldPosition(v(0,0,0)).sub(sh).multiplyScalar(armScale),x=THREE.MathUtils.smoothstep(d.length(),.3,.65);
  return d.multiplyScalar(1+(mode=='monster'?1:ARM_STRETCH)*x).add(sh)}
 function settle(){hist=[];wasPlanted=false;vel.set(0,0,0);for(const h of hands){h.pos=null;h.touching=false}}
 // make you monkey height, whatever your real height (stand up straight)
-function calibrate(){const t=view();if(!t)return false;const next=t.position.y-EYE_HEIGHT;rig.position.y+=heightOffset-next;heightOffset=next;needsCalibrate=false;settle();return true}
+function calibrate(){const t=view();if(!t)return false;if(t.position.y<.5)return false;const eye=Math.max(MIN_EYE,Math.min(MAX_EYE,t.position.y));armScale=REF_EYE/eye;const next=eye-EYE_HEIGHT;rig.position.y+=heightOffset-next;heightOffset=next;needsCalibrate=false;settle();return true}
 function gorilla(dt){if(needsCalibrate&&!calibrate())return;
  const before=rig.position.clone(),head=headPos(),n=v(0,0,0);
  // the headset position is only re-read once, so keep track of how far the rig moves
