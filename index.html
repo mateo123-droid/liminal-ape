@@ -4,7 +4,7 @@
 canvas{display:block}#menu{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:rgba(0,0,0,.82);text-align:center;padding:24px}
 button{font:inherit;padding:12px 24px;background:#c9bd6a;color:#14120a;border:0;border-radius:3px}button:disabled{opacity:.4}
 #msg{position:fixed;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom));text-align:center;pointer-events:none}</style></head><body>
-<div id="menu"><h1>Echo Ape</h1><p>Phone: drag left side to walk, right side to look.<br>Computer: WASD and drag. Headset: push off floors and walls with your hands. Right stick turns. B or Y (L on computer) returns to the lobby. Shift sprints on computer.<br>The Hunt: grab all 5 bananas without getting caught.</p>
+<div id="menu"><h1>Echo Ape</h1><p>Phone: drag left side to walk, right side to look.<br>Computer: WASD and drag. Headset: push off floors and walls with your hands. Right stick turns, and clicking it resets your height (stand up straight). Hold grip to hang on walls. B or Y (L on computer) returns to the lobby. Shift sprints on computer.<br>The Hunt: grab all 5 bananas without getting caught.</p>
 <button id="play">Play on screen</button><button id="vr" disabled>Checking for VR…</button></div><div id="msg"></div><button id="home" style="display:none;position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;padding:8px 14px">Lobby</button>
 <script>onerror=(m,u,l)=>{const p=document.querySelector("#menu p");if(p){p.textContent="Game error: "+m+" (line "+l+")";document.getElementById("menu").style.display="flex"}}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -108,7 +108,7 @@ for(const[cx,cz]of[[11,1],[13,2],[13,3],[11,7],[13,7],[13,5]]){const x=cx*S+.9,z
  box('wood',x,.72,z,1.3,.07,.7);for(const i of[-.58,.58])box('black',x+i,0,z,.06,.72,.6);
  box('black',x,.79,z-.1,.5,.35,.05);box('black',x+.1,.42,z+.65,.45,.08,.45);box('black',x+.1,.5,z+.86,.45,.5,.06);
  box('metal',x+1.35,0,z-.35,.5,1.35,.6);solids.push([x-.7,x+.7,z-.4,z+.4],[x+1.1,x+1.6,z-.65,z-.05])}
-for(const[x,w]of[[50,4],[58.5,1.6],[67,4]]){box('beige',x,0,12,w,3,.5);solids.push([x-w/2,x+w/2,11.75,12.25])}
+for(const[x,w]of[[50,4],[58.5,1.6],[67,4]]){box('beige',x,0,12,w,3,.5);solids.push([x-w/2,x+w/2,11.75,12.25,0,3])}
 box('beige',58.5,3,12,21,1.5,.9);
 for(let z=12;z<19;z++)for(let x=0;x<24;x++)if(kind(x,z)=='m'){const along=open(x-1,z)||open(x+1,z);
  for(const o of[-1.2,-.95])along?box('metal',(x+.5)*S,-2.05,(z+.5)*S+o,S,.14,.14):box('metal',(x+.5)*S+o,-2.05,(z+.5)*S,.14,.14,S)}
@@ -164,45 +164,69 @@ vr.onclick=async()=>{sound();try{const s=await navigator.xr.requestSession('imme
 
 function can(x,z,y){for(const[dx,dz]of[[.3,.3],[-.3,.3],[.3,-.3],[-.3,-.3]]){const cx=Math.floor((x+dx)/S),cz=Math.floor((z+dz)/S);if(!open(cx,cz)||'pr'.includes(at(cx,cz))||Math.abs(floorY(z+dz,cz)-y)>.6)return false}
  return!solids.some(s=>x>s[0]-.25&&x<s[1]+.25&&z>s[2]-.25&&z<s[3]+.25)}
-const clock=new THREE.Clock(),H=v(0,0,0),F=v(0,0,0),found=new Set();let turned=false,step=0,fl=1,msgT=0;
-const hands=[0,1].map(i=>{const g=renderer.xr.getControllerGrip(i);g.add(new THREE.Mesh(new THREE.SphereGeometry(.07,12,8),new THREE.MeshBasicMaterial({color:0x2a2420})));rig.add(g);const ctrl=renderer.xr.getController(i);rig.add(ctrl);return{ctrl,curl:[0,0,0],g,prev:null,local:null,anchor:null,n:null}});
+const clock=new THREE.Clock(),H=v(0,0,0),F=v(0,0,0),found=new Set();let clicked=false,turned=false,step=0,fl=1,msgT=0;
+const hands=[0,1].map(i=>{const g=renderer.xr.getControllerGrip(i);g.add(new THREE.Mesh(new THREE.SphereGeometry(.07,12,8),new THREE.MeshBasicMaterial({color:0x2a2420})));rig.add(g);const ctrl=renderer.xr.getController(i);rig.add(ctrl);return{ctrl,curl:[0,0,0],g,pos:null,anchor:null,normal:v(0,0,0),touching:false}});
 let xrFrame=null;
 function view(){if(!renderer.xr.isPresenting||!xrFrame)return null;const p=xrFrame.getViewerPose(renderer.xr.getReferenceSpace());return p&&p.transform}
 function headPos(){const t=view();return t?v(t.position.x,t.position.y,t.position.z).applyQuaternion(rig.quaternion).add(rig.position):camera.getWorldPosition(v(0,0,0))}
 function headQuat(){const t=view(),q=new THREE.Quaternion();if(!t)return camera.getWorldQuaternion(q);const o=t.orientation;return q.copy(rig.quaternion).multiply(new THREE.Quaternion(o.x,o.y,o.z,o.w))}
+// ---- movement: the same rules as Jungle Rush ----
+const EYE_HEIGHT=1,JUMP_BOOST=1.15,MAX_SPEED=7,GRAVITY=9.8,HAND_RADIUS=.07;
+let heightOffset=0,needsCalibrate=true,hist=[],wasPlanted=false;
 const vel=v(0,0,0),ground=(x,z)=>at(Math.floor(x/S),Math.floor(z/S))=='r'?99:at(Math.floor(x/S),Math.floor(z/S))=='p'?-10:floorY(z,Math.floor(z/S));
-function hit(p){const cx=Math.floor(p.x/S),cz=Math.floor(p.z/S);if(!open(cx,cz)||at(cx,cz)=='r')return true;const f=ground(p.x,p.z),top=floorY(p.z,cz)+hgt(kind(cx,cz));
- return p.y<f+.05||p.y>top-.05||solids.some(o=>p.x>o[0]&&p.x<o[1]&&p.z>o[2]&&p.z<o[3]&&p.y>(o[4]??f)&&p.y<(o[5]??f+.8))}
-function fits(p){for(const[a,b]of[[.22,.22],[-.22,.22],[.22,-.22],[-.22,-.22]]){const x=p.x+a,z=p.z+b;if(!open(Math.floor(x/S),Math.floor(z/S))||ground(x,z)>p.y-.35)return false;
-  if(solids.some(o=>o[5]!=null&&x>o[0]&&x<o[1]&&z>o[2]&&z<o[3]&&o[4]<p.y+.15&&o[5]>p.y-.4))return false}return true}
-const under=p=>solids.reduce((m,o)=>o[5]!=null&&p.x>o[0]-.15&&p.x<o[1]+.15&&p.z>o[2]-.15&&p.z<o[3]+.15&&o[5]<=p.y-.3?Math.max(m,o[5]):m,ground(p.x,p.z));
-const ARM_STRETCH=.6,hist=[];let wasTouching=false;
+const clamp=(a,lo,hi)=>Math.max(lo,Math.min(hi,a)),wall=(x,z)=>!open(x,z)||at(x,z)=='r';
+// push a ball out of anything solid; n gets the direction it was pushed
+function resolveSphere(p,r,n){let found=false;const q=v(0,0,0),d=v(0,0,0);
+ const touch=(x0,x1,y0,y1,z0,z1)=>{q.set(clamp(p.x,x0,x1),clamp(p.y,y0,y1),clamp(p.z,z0,z1));d.copy(p).sub(q);const l=d.length();
+  if(l>1e-6){if(l>=r)return;d.divideScalar(l);p.copy(q).addScaledVector(d,r)}
+  else{let best=1e9,axis='y',sign=1;for(const[a,lo,hi]of[['y',y0,y1],['x',x0,x1],['z',z0,z1]]){if(p[a]-lo<best){best=p[a]-lo;axis=a;sign=-1}if(hi-p[a]<best){best=hi-p[a];axis=a;sign=1}}
+   d.set(0,0,0);d[axis]=sign;p[axis]=sign>0?[x1,y1,z1]['xyz'.indexOf(axis)]+r:[x0,y0,z0]['xyz'.indexOf(axis)]-r}
+  n.copy(d);found=true};
+ const cx=Math.floor(p.x/S),cz=Math.floor(p.z/S),cells=[];
+ for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)cells[a||b?'push':'unshift']([cx+a,cz+b]);
+ for(const[x,z]of cells){const x0=x*S,x1=x0+S,z0=z*S,z1=z0+S;
+  if(wall(x,z)){touch(x0,x1,-100,100,z0,z1);continue}
+  const zz=clamp(p.z,z0,z1),f=at(x,z)=='p'?-10:floorY(zz,z),top=floorY(zz,z)+hgt(kind(x,z));
+  // directly above or below this square, only ever push up or down
+  if(x==cx&&z==cz){if(p.y<f+r){p.y=f+r;n.set(0,1,0);found=true}else if(p.y>top-r){p.y=top-r;n.set(0,-1,0);found=true}}
+  else{touch(x0,x1,-100,f,z0,z1);touch(x0,x1,top,100,z0,z1)}}
+ for(const o of solids){if(p.x<o[0]-r||p.x>o[1]+r||p.z<o[2]-r||p.z>o[3]+r)continue;const f=ground((o[0]+o[1])/2,(o[2]+o[3])/2);touch(o[0],o[1],o[4]??f,o[5]??f+.8,o[2],o[3])}
+ return found}
+const ARM_STRETCH=.6;
 function reach(h){const head=headPos(),f=v(0,0,-1).applyQuaternion(headQuat()).setY(0);if(f.lengthSq()<.01)f.set(0,0,-1);f.normalize();
  const right=v(-f.z,0,f.x),side=h.src?.handedness=='left'?-1:1;
  const sh=head.addScaledVector(right,side*.19).addScaledVector(f,-.08);sh.y-=.23;
  const d=h.g.getWorldPosition(v(0,0,0)).sub(sh),x=THREE.MathUtils.smoothstep(d.length(),.3,.65);
  return d.multiplyScalar(1+ARM_STRETCH*x).add(sh)}
-function gorilla(dt){const move=v(0,0,0);let n=0;
- for(const h of hands){if(!h.g.visible){h.anchor=h.prev=null;continue}
-  const cur=reach(h);if(!h.prev){h.prev=cur;continue}
-  const blocked=hit(cur)||(h.anchor&&hit(cur.clone().sub(h.n.clone().multiplyScalar(.1))));
-  if(!blocked){h.anchor=null;continue}
-  if(!h.anchor){let a=0,b=1;for(let i=0;i<7;i++){const m=(a+b)/2;hit(h.prev.clone().lerp(cur,m))?b=m:a=m}
-   h.anchor=h.prev.clone().lerp(cur,a);const q=h.anchor.clone(),d=cur.clone().sub(h.prev);
-   const k=['y','x','z'].find(k=>{const t=q.clone();t[k]+=Math.sign(d[k])*.12;return hit(t)})||'y';h.n=v(0,0,0);h.n[k]=-Math.sign(d[k])||1;
-   h.src?.gamepad?.hapticActuators?.[0]?.pulse(.4,30);if(ac)tone(140,60,ac.currentTime,.07,.15,ac.destination,'triangle')}
-  move.add(h.anchor.clone().sub(cur));n++}
- if(n){move.divideScalar(n);vel.set(0,0,0);hist.push(move.clone().divideScalar(dt));if(hist.length>6)hist.shift()}
- else{if(wasTouching&&hist.length){const a=hist.reduce((t,x)=>t.add(x),v(0,0,0)).divideScalar(hist.length);if(a.length()>.6)vel.copy(a.multiplyScalar(1.2).clampLength(0,6.5))}
-  hist.length=0;vel.y-=9.8*dt;move.copy(vel).multiplyScalar(dt)}
- wasTouching=n>0;
- const head=headPos(),p=head.clone(),steps=Math.max(1,Math.ceil(move.length()/.1));
- for(let i=0;i<steps;i++)for(const k of['x','z','y']){const q=p.clone();q[k]+=move[k]/steps;if(fits(q))p.copy(q);else vel[k]=0}
- const cx=Math.floor(p.x/S),cz=Math.floor(p.z/S),lo=under(p)+.7,hi=floorY(p.z,cz)+hgt(kind(cx,cz))-.15;
- if(p.y<lo){p.y=lo;vel.y=Math.max(0,vel.y);if(!n){vel.x*=.85;vel.z*=.85}}
- if(p.y>hi){p.y=hi;vel.y=Math.min(0,vel.y)}
- rig.position.add(p.clone().sub(head));
- for(const h of hands){if(!h.g.visible)continue;const cur=reach(h);if(h.anchor){if(cur.distanceTo(h.anchor)>1){h.anchor=null;h.prev=cur}else h.prev=h.anchor.clone()}else if(!hit(cur))h.prev=cur;else if(!h.prev||cur.distanceTo(h.prev)>1)h.prev=cur}
+function settle(){hist=[];wasPlanted=false;vel.set(0,0,0);for(const h of hands){h.pos=null;h.touching=false}}
+// make you monkey height, whatever your real height (stand up straight)
+function calibrate(){const t=view();if(!t)return false;const next=t.position.y-EYE_HEIGHT;rig.position.y+=heightOffset-next;heightOffset=next;needsCalibrate=false;settle();return true}
+function gorilla(dt){if(needsCalibrate&&!calibrate())return;
+ const before=rig.position.clone(),head=headPos(),n=v(0,0,0);
+ // the headset position is only re-read once, so keep track of how far the rig moves
+ const shift=d=>{rig.position.add(d);head.add(d)};
+ const keepOut=()=>{let grounded=false;for(const feet of[false,true]){const r=feet?.24:.15,b=head.clone();if(feet)b.y=rig.position.y+heightOffset+r;const b0=b.clone();
+   if(resolveSphere(b,r,n)){const push=b.sub(b0);shift(push);if(push.lengthSq()>1e-10){push.normalize();const into=vel.dot(push);if(into<0)vel.addScaledVector(push,-into);if(push.y>.7)grounded=true}}}return grounded};
+ vel.y-=GRAVITY*dt;
+ const steps=Math.max(1,Math.ceil(vel.length()*dt/.1));let grounded=false;
+ for(let i=0;i<steps;i++){shift(vel.clone().multiplyScalar(dt/steps));if(keepOut())grounded=true}
+ const corr=v(0,0,0);let planted=0;
+ for(const h of hands){if(!h.g.visible){h.touching=false;h.pos=null;continue}
+  const target=reach(h);if(!h.pos){h.pos=target.clone();h.touching=false}
+  if(h.touching){const off=target.clone().sub(h.anchor);if(off.dot(h.normal)>.015||off.length()>.7)h.touching=false}
+  if(!h.touching){const k=Math.min(30,Math.max(1,Math.ceil(h.pos.distanceTo(target)/(HAND_RADIUS*.7))));
+   for(let i=1;i<=k;i++){const probe=h.pos.clone().lerp(target,i/k);
+    if(resolveSphere(probe,HAND_RADIUS,h.normal)){h.touching=true;h.anchor=probe;h.src?.gamepad?.hapticActuators?.[0]?.pulse(.3,30);if(ac)tone(140,60,ac.currentTime,.07,.12,ac.destination,'triangle');break}}}
+  if(h.touching){corr.add(h.anchor).sub(target);planted++;h.pos.copy(h.anchor)}else h.pos.copy(target)}
+ if(planted){shift(corr.divideScalar(planted));vel.set(0,0,0)}
+ if(keepOut())grounded=true;
+ if(grounded&&!planted){const f=Math.exp(-6*dt);vel.x*=f;vel.z*=f}
+ // momentum: remember how fast your hands moved you, then launch on release
+ if(planted){hist.push(rig.position.clone().sub(before).divideScalar(dt));if(hist.length>6)hist.shift()}
+ else if(wasPlanted&&hist.length){vel.set(0,0,0);for(const a of hist)vel.add(a);vel.divideScalar(hist.length);if(vel.length()>1.2)vel.multiplyScalar(JUMP_BOOST);vel.clampLength(0,MAX_SPEED);hist=[]}
+ wasPlanted=planted>0;
+ // hands slide down walls unless you hold grip
+ for(const h of hands)if(h.touching&&h.normal.y<.5&&!h.src?.gamepad?.buttons[1]?.pressed)h.anchor.y-=1.1*dt;
  if(head.y<-8.5)toLobby()}
 // The Hollow: a starved, long-armed ape with exposed ribs and mismatched eyes
 const ape=new THREE.Group(),sky=new THREE.HemisphereLight(0xcfd4e0,0x181410,.4);scene.add(ape,sky);
@@ -222,7 +246,7 @@ const limbs=[];for(const d of[-1,1]){const arm=new THREE.Group();arm.position.se
 
 const LOBBY=[36,-4,71],home=()=>ape.position.set(61.5,0,7.5);home();
 let mode='lobby',grace=0,chase=0,caught=0,walk=0,goal=[3,5],alive=0,best=0,started=false,room=1,turnDeg=30,muted=false,playing=false;
-function go(x,y,z){const h=headPos();rig.position.x+=x-h.x;rig.position.z+=z-h.z;rig.position.y=y;vel.set(0,0,0);for(const o of hands)o.anchor=o.prev=null}
+function go(x,y,z){const h=headPos();rig.position.x+=x-h.x;rig.position.z+=z-h.z;rig.position.y=y-heightOffset;settle()}
 function toLobby(){mode='lobby';alive=0;go(...LOBBY)}
 function path(a,b){const q=[b],from={[b]:b};for(let i=0;i<q.length;i++){const[x,z]=q[i];if(x==a[0]&&z==a[1])return from[a];
  for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=[x+dx,z+dz];if(!from[n]&&'#px'.indexOf(at(...n))<0){from[n]=q[i];q.push(n)}}}return null}
@@ -360,7 +384,7 @@ function social(dt){const t=performance.now()/1000,hp=headPos(),hq=headQuat(),xr
  const yq=new THREE.Quaternion().setFromAxisAngle(UP,Math.atan2(-F.x,-F.z)),moving=Math.hypot(mx,my)>.1||keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD;
  // [left, right], whichever order the headset connected the controllers in
  const pair=hands[0].src?.handedness=='right'?[hands[1],hands[0]]:hands;
- const hs=pair.map((h,i)=>{if(xr&&h.g.visible)return(h.anchor||h.prev||reach(h)).clone();const d=i?1:-1;return v(d*.27,-.36,-.52+(moving?Math.sin(t*9)*.22*d:0)).applyQuaternion(yq).add(hp)});
+ const hs=pair.map((h,i)=>{if(xr&&h.g.visible)return(h.pos||reach(h)).clone();const d=i?1:-1;return v(d*.27,-.36,-.52+(moving?Math.sin(t*9)*.22*d:0)).applyQuaternion(yq).add(hp)});
  const rot=pair.map(h=>xr&&h.g.visible?h.ctrl.getWorldQuaternion(new THREE.Quaternion()):null);
  const curl=pair.flatMap(h=>{const b=xr&&h.src?.gamepad?.buttons||[],press=[Math.max(b[0]?.value||0,b[0]?.touched?.25:0),b[1]?.value||0,[3,4,5,6].some(i=>b[i]?.pressed||b[i]?.touched)?1:0];
   return h.curl=h.curl.map((c,j)=>c+(press[j]-c)*Math.min(1,dt*18))});
@@ -369,7 +393,7 @@ function social(dt){const t=performance.now()/1000,hp=headPos(),hq=headQuat(),xr
   const p=v(d.p[0],d.p[1],d.p[2]),cur=o.m.head.position.lengthSq()?o.m.head.position.clone().lerp(p,.35):p,shift=cur.clone().sub(p),h=[d.l,d.r].map(a=>v(...a).add(shift)),q=new THREE.Quaternion(...d.p.slice(3)).normalize();
   const hr=nums(d.q,8)?[0,4].map(i=>new THREE.Quaternion(...d.q.slice(i,i+4)).normalize()):null,hc=nums(d.f,6)?d.f:null;
   pose(o.m,cur,q,h,t,hr,hc);pose(o.mm,cur,q,h,t,hr,hc);o.mm.root.visible=cur.z>66;o.tag.position.set(cur.x,cur.y+.65,cur.z)}
- for(const h of hands)if(xr&&h.g.visible){const w=h.g.getWorldPosition(v(0,0,0));const b=buttons.find(b=>b.position.distanceTo(w)<.22);if(b&&h.touch!=b)press(b);h.touch=b}
+ for(const h of hands)if(xr&&h.g.visible){const w=h.pos||h.g.getWorldPosition(v(0,0,0));const b=buttons.find(b=>b.position.distanceTo(w)<.22);if(b&&h.touch!=b)press(b);h.touch=b}
  if((sent+=dt)>.066&&conns.length){sent=0;const r=x=>Math.round(x*1000)/1000,pack={p:[...hp.toArray(),...hq.toArray()].map(r),q:rot.flatMap(o=>(o||yq).toArray()).map(r),f:curl.map(r),l:hs[0].toArray().map(r),r:hs[1].toArray().map(r),k:[look.c,look.h,look.g,look.n,best,mode=='hunt'?1:0],m:isHost?[...ape.position.toArray(),ape.rotation.y]:null};
   for(const c of conns)if(c.open)c.send(pack)}
  if((boardT+=dt)>1){boardT=0;const list=[[nameOf(look.n)+' (you)',best],...Object.values(others).map(o=>[nameOf(o.n),o.best])].sort((a,b)=>b[1]-a[1]).slice(0,5);
@@ -396,7 +420,7 @@ const left=()=>bananas.filter(b=>b.visible).length;
 function say(t,s=3){msg.textContent=t;msgT=s}
 function collect(t){let near=99;for(const b of bananas){b.visible=b.visible&&mode=='hunt';if(!b.visible)continue;
   b.rotation.y=t*2;const d=Math.hypot(b.position.x-H.x,b.position.z-H.z);near=Math.min(near,d);
-  const touched=hands.some(h=>h.g.visible&&renderer.xr.isPresenting&&h.g.getWorldPosition(v(0,0,0)).distanceTo(b.position)<.5);
+  const touched=hands.some(h=>h.g.visible&&renderer.xr.isPresenting&&h.pos&&h.pos.distanceTo(b.position)<.4);
   if(touched||d<1&&Math.abs(H.y-b.position.y)<1.6){b.visible=false;if(ac)tone(520,1040,ac.currentTime,.25,.3,ac.destination,'triangle');
    if(left())say(`Banana! ${left()} to go`);else{escapes++;save();say(`You escaped in ${alive|0}s!  Total escapes: ${escapes}`,6);toLobby();home();grace=6;chase=0}}}}
 
@@ -440,10 +464,12 @@ for(const h of hands){h.g.children[0].visible=false;h.g.addEventListener('connec
 renderer.setAnimationLoop((time,frame)=>{xrFrame=frame;const dt=Math.min(clock.getDelta(),.05);
  let ix=mx+(keys.KeyD||0)-(keys.KeyA||0),iz=my+(keys.KeyS||0)-(keys.KeyW||0),turn=0;
  const s=renderer.xr.getSession();if(s)for(const src of s.inputSources){const a=src.gamepad?.axes;if(!a||a.length<4)continue;
-  if(src.handedness=='right')turn=a[2];if(src.gamepad.buttons[5]?.pressed&&mode!='lobby')toLobby()}
+  if(src.handedness=='right')turn=a[2];if(src.handedness=='right'){const c=!!src.gamepad.buttons[3]?.pressed;if(c&&!clicked&&calibrate())say('Height reset');clicked=c}
+  if(src.gamepad.buttons[5]?.pressed&&mode!='lobby')toLobby()}
+ if(!s&&!needsCalibrate){heightOffset=0;needsCalibrate=true;settle()}
  if(keys.KeyL&&mode!='lobby')toLobby();
  H.copy(headPos());F.set(0,0,-1).applyQuaternion(headQuat());
- if(Math.abs(turn)>.7&&!turned){const a=-Math.sign(turn)*turnDeg*Math.PI/180,o=rig.position.clone().sub(H).applyAxisAngle(v(0,1,0),a);rig.position.x=H.x+o.x;rig.position.z=H.z+o.z;rig.rotation.y+=a;turned=true;for(const h of hands)h.anchor=h.prev=null}else if(Math.abs(turn)<.3)turned=false;
+ if(Math.abs(turn)>.7&&!turned){const a=-Math.sign(turn)*turnDeg*Math.PI/180,o=rig.position.clone().sub(H).applyAxisAngle(v(0,1,0),a);rig.position.x=H.x+o.x;rig.position.z=H.z+o.z;rig.rotation.y+=a;turned=true;vel.applyAxisAngle(v(0,1,0),a);hist=[];for(const h of hands){h.pos=null;h.touching=false}}else if(Math.abs(turn)<.3)turned=false;
  if(s&&caught<=0)gorilla(dt);const len=s||caught>0?0:Math.hypot(ix,iz);if(len>.1){const k=(keys.ShiftLeft||keys.ShiftRight?3.4:2.2)*dt/Math.max(1,len),yaw=Math.atan2(-F.x,-F.z),c=Math.cos(yaw),n=Math.sin(yaw),dx=(ix*c+iz*n)*k,dz=(iz*c-ix*n)*k;
   const y=rig.position.y;let px=H.x,pz=H.z;if(can(px+dx,pz,y))px+=dx;if(can(px,pz+dz,y))pz+=dz;rig.position.x+=px-H.x;rig.position.z+=pz-H.z;H.x=px;H.z=pz;
   step+=Math.hypot(dx,dz);if(step>.8&&ac){step=0;tone(110,50,ac.currentTime,.12,.18,ac.destination,'triangle')}}
