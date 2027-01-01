@@ -1044,7 +1044,7 @@ function monster(dt,t){huntStep(dt);powerStep(dt);cog.rotation.x+=dt*(grind>0?12
  if(mode!='lobby')alive+=dt;
  for(const id in others){const o=others[id],d=o.d,head=v(d.p[0],d.p[1],d.p[2]);
   if(mode=='monster'&&o.state>=2&&touches(myPoints(),head)&&!(t-tagged[id]<6)){tagged[id]=t;spill(head);caughtOne(who(o))}
-  if(mode=='explore'&&o.state==1&&alive>5&&touches([head,v(...d.l),v(...d.r),...(o.m.evil?[blade(o.m)]:[])],H)){splashEyes();say(`${who(o)} the Hollow got you`,4);if(ac){const a=ac.currentTime;tone(420,90,a,1.4,.8,ac.destination,'sawtooth');tone(310,70,a,1.4,.8,ac.destination,'square')}toLobby();break}}}
+  if(mode=='explore'&&o.state==1&&alive>5&&touches([head,v(...d.l),v(...d.r),...(o.m.evil?[blade(o.m)]:[])],H)){say(`${who(o)} the Hollow got you`,4);if(ac){const a=ac.currentTime;tone(420,90,a,1.4,.8,ac.destination,'sawtooth');tone(310,70,a,1.4,.8,ac.destination,'square')}toLobby();break}}}
 
 // heartbeat and controller buzz when another player's Hollow is close
 let beat=0;
@@ -1093,7 +1093,7 @@ function think(dt,t){const L=LV[diff],moved=flatDist(H,lastH)/Math.max(dt,.001),
    if(h.next){const m=h.next.clone().sub(h.p).setY(0),l=m.length();if(l>.01){m.divideScalar(l);h.face.lerp(m,Math.min(1,dt*8)).normalize();
      const pace={patrol:1.2,search:1.8,chase:2.8}[h.state];h.p.addScaledVector(m,Math.min(l,pace*L.speed*h.speed*dt))}}
    h.p.y=floorY(h.p.z,Math.floor(h.p.z/S))+1.3;
-   if(mode=='infect'&&safeT<=0&&touches([h.p],H)){hit(h.p);splashEyes();h.stun=2}}
+   if(mode=='infect'&&safeT<=0&&touches([h.p],H)){hit(h.p);h.stun=2}}
   h.shadow.position.set(h.p.x,h.p.y-1.28,h.p.z);
   const q=new THREE.Quaternion().setFromAxisAngle(UP,Math.atan2(-h.face.x,-h.face.z)),lunge=h.state=='chase'&&d<3&&h.stun<=0?.5:0;
   pose(h.m,h.p,q,[-1,1].map(k=>v(k*(.4-lunge*.4),-.35+lunge*.5+Math.sin(t*11+k)*.12,-.5-lunge).applyQuaternion(q).add(h.p)),t)}}
@@ -1138,7 +1138,8 @@ const streaks=goreTex(g=>{for(let i=0;i<16;i++)dot(g,50+rnd()*156,35+rnd()*45,16
 const hands_=goreTex(g=>{for(const[x,y]of[[72,90],[176,130]]){dot(g,x,y,28,'rgba(120,6,6,.9)');for(let i=0;i<4;i++)stroke(g,x-21+i*14,y-18,x-32+i*21,y-70,11,'rgba(120,6,6,.9)');for(let i=0;i<4;i++)stroke(g,x-18+i*12,y+10,x-14+i*12+rnd()*8,y+90+rnd()*50,6,'rgba(95,0,0,.55)')}});
 const drag=goreTex(g=>{for(let i=0;i<26;i++){const x=88+rnd()*80;stroke(g,x,10+rnd()*40,x+rnd()*30-15,200+rnd()*50,3+rnd()*14,i%3?'rgba(90,0,0,.7)':'rgba(40,0,0,.85)')}});
 const plane=new THREE.PlaneGeometry(1,1),o3=new THREE.Object3D();o3.rotation.order='YXZ';
-const many=(geo,m,list)=>{const im=new THREE.InstancedMesh(geo,m,list.length||1);list.forEach(([x,y,z,sx,sy,sz,rx,ry,rz],i)=>{o3.position.set(x,y,z);o3.scale.set(sx,sy,sz);o3.rotation.set(rx,ry,rz);o3.updateMatrix();im.setMatrixAt(i,o3.matrix)});im.count=list.length;im.frustumCulled=false;scene.add(im)};
+const goreSet=[];
+const many=(geo,m,list)=>{const im=new THREE.InstancedMesh(geo,m,list.length||1);list.forEach(([x,y,z,sx,sy,sz,rx,ry,rz],i)=>{o3.position.set(x,y,z);o3.scale.set(sx,sy,sz);o3.rotation.set(rx,ry,rz);o3.updateMatrix();im.setMatrixAt(i,o3.matrix)});im.count=list.length;im.frustumCulled=false;im.visible=false;goreSet.push(im);scene.add(im)};
 const meatM=flesh(0x6a0c0c,'#1c0000',0x1a0000),boneM=mat(0xd8caa8),chainM=mat(0x3c3a38),gutM=flesh(0x9a4048,'#3a050c',0x160000);
 {const dec={s0:[],s1:[],s2:[],s3:[],st:[],hd:[],dg:[]},meat=[],bonesL=[],skulls=[],holes=[],chains=[],guts=[],heaps=[];
  for(let z=0;z<MAP.length;z++)for(let x=0;x<MAP[z].length;x++){const c=at(x,z);if('#pr s'.includes(c))continue;
@@ -1163,25 +1164,23 @@ const meatM=flesh(0x6a0c0c,'#1c0000',0x1a0000),boneM=mat(0xd8caa8),chainM=mat(0x
 // fresh gore when someone is caught
 const chunks=Array.from({length:90},(_,i)=>{const o=new THREE.Mesh(i%4?low:stick,i%4==0?boneM:i%3?meatM:gutM);o.visible=false;scene.add(o);return{o,v:v(0,0,0),life:0,floor:0}});
 const pools=Array.from({length:40},(_,i)=>{const o=new THREE.Mesh(plane,splats[i%4]);o.rotation.x=-1.5708;o.visible=false;scene.add(o);return o});
-let chunkAt=0,poolAt=0,bloodTime=0;
+let chunkAt=0,poolAt=0;
 function pool(x,y,z,size){const o=pools[poolAt++%pools.length];o.position.set(x,y+.035+(poolAt%40)*.0004,z);o.rotation.z=Math.random()*6;o.scale.setScalar(size);o.visible=true}
 function spill(p){const f=floorY(p.z,Math.floor(p.z/S));pool(p.x,f,p.z,2.4);
  for(let i=0;i<45;i++){const c=chunks[chunkAt++%chunks.length],bone=!((chunkAt-1)%chunks.length%4);c.o.position.copy(p);c.o.scale.set(bone?.02:.03+Math.random()*.07,bone?.2:.03+Math.random()*.06,bone?.02:.03+Math.random()*.07);
   c.v.set((Math.random()-.5)*5,1+Math.random()*4,(Math.random()-.5)*5);c.life=9;c.floor=f;c.o.visible=true}
  if(ac){const a=ac.currentTime;tone(160,40,a,.35,.7,ac.destination,'sawtooth');tone(90,30,a+.05,.5,.6,ac.destination,'square')}}
-// blood across your eyes when you are the one caught
-const face_=new THREE.Mesh(plane,goreTex(g=>{for(let i=0;i<70;i++){const a=rnd()*7,r=75+rnd()*60;dot(g,128+Math.cos(a)*r,128+Math.sin(a)*r,6+rnd()*22,'rgba(110,0,0,.85)')}for(let i=0;i<14;i++){const x=rnd()*256;stroke(g,x,0,x,40+rnd()*90,3+rnd()*8,'rgba(100,0,0,.9)')}}));
-face_.material.depthTest=false;face_.material.color.set(0xffffff);face_.renderOrder=30;face_.visible=false;scene.add(face_);
-function splashEyes(){bloodTime=3.5;pool(H.x,floorY(H.z,Math.floor(H.z/S)),H.z,2.6);for(const h of hands)h.src?.gamepad?.hapticActuators?.[0]?.pulse(1,300)}
 // blood dripping from the ceiling around you
 const rain=Array.from({length:14},()=>{const o=new THREE.Mesh(low,meatM);o.scale.set(.012,.05,.012);scene.add(o);return{o,y:-99,floor:0,v:0}});
-function goreStep(dt){
+function goreStep(dt){const on=mode=='monster';
+ for(const o of goreSet)o.visible=on;
+ if(!on){for(const c of chunks)c.o.visible=false;for(const o of pools)o.visible=false;for(const d of rain){d.o.visible=false;d.y=-99;d.floor=0}return}
  for(const c of chunks){if(!c.o.visible)continue;if((c.life-=dt)<=0){c.o.visible=false;continue}if(c.o.position.y<=c.floor+.05)continue;
   c.v.y-=9.8*dt;const nx=c.o.position.x+c.v.x*dt,nz=c.o.position.z+c.v.z*dt;if(at(Math.floor(nx/S),Math.floor(nz/S))=='#'){c.v.x*=-.3;c.v.z*=-.3}else{c.o.position.x=nx;c.o.position.z=nz}
   c.o.position.y+=c.v.y*dt;c.o.rotation.x+=dt*8;c.o.rotation.z+=dt*6;if(c.o.position.y<=c.floor+.05){c.o.position.y=c.floor+.05;if(Math.random()<.25)pool(c.o.position.x,c.floor,c.o.position.z,.3+Math.random()*.4)}}
  for(const d of rain){d.v+=9.8*dt;d.y-=d.v*dt;if(d.y<d.floor){const x=H.x+(Math.random()-.5)*9,z=H.z+(Math.random()-.5)*9,cx=Math.floor(x/S),cz=Math.floor(z/S),open_=!'#pr'.includes(at(cx,cz));
    d.floor=open_?floorY(z,cz):0;d.y=open_?d.floor+hgt(kind(cx,cz))+Math.random()*3:-99;d.v=0;d.o.position.set(x,d.y,z)}d.o.position.y=d.y;d.o.visible=d.y<d.floor+hgt(kind(Math.floor(d.o.position.x/S),Math.floor(d.o.position.z/S)))}
- face_.visible=bloodTime>0;if(bloodTime>0){bloodTime-=dt;const q=headQuat();face_.position.set(0,0,-.5).applyQuaternion(q).add(headPos());face_.quaternion.copy(q);face_.scale.set(1.3,1,1);face_.material.opacity=Math.min(1,bloodTime/1.5)}}
+}
 
 // ---- game mode animations ----
 const addMat=c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
