@@ -984,9 +984,9 @@ function join(n){room=n;const old=peer;peer=null;old?.destroy();Object.keys(othe
  if(!window.Peer){status='offline (solo)';return}
  const key='echoape-lobby-v2-'+n;status='connecting';let p=peer=new Peer(key);
  p.on('open',()=>{if(p!=peer)return;status='hosting';p.on('connection',c=>{if(conns.length>=19){c.on('open',()=>c.close());return}
-   c.on('open',()=>conns.push(c));c.on('data',d=>{if(!d||!conns.includes(c))return;if(d.cmd=='kick'||d.cmd=='ban'){order(d.cmd,d.to,c.role|0);return}checkRole(c,d);if(banned.includes(c.uid)){remove_(c,'banned');return}if(receive(d,c.peer))for(const o of conns)if(o!=c&&o.open)o.send({...d,id:c.peer})});c.on('close',()=>{conns=conns.filter(o=>o!=c);forget(c.peer)})})});
+   c.on('open',()=>conns.push(c));c.on('data',d=>{if(!d||!conns.includes(c))return;if(d.cmd=='boom'){if((c.role|0)>0){if(d.to=='host')die();else{const t=conns.find(o=>o.peer==d.to);if(t&&t.open)t.send({cmd:'killed'})}}return}if(d.cmd=='kick'||d.cmd=='ban'){order(d.cmd,d.to,c.role|0);return}checkRole(c,d);if(banned.includes(c.uid)){remove_(c,'banned');return}if(receive(d,c.peer))for(const o of conns)if(o!=c&&o.open)o.send({...d,id:c.peer})});c.on('close',()=>{conns=conns.filter(o=>o!=c);forget(c.peer)})})});
  p.on('error',e=>{if(p!=peer)return;if(e.type!='unavailable-id'){status='offline (solo)';return}
-   p=peer=new Peer();isHost=false;p.on('open',()=>{const c=p.connect(key);c.on('open',()=>{conns=[c];status='joined';tries=0});c.on('data',d=>{if(p!=peer||!d)return;if(d.cmd=='kicked'||d.cmd=='banned')gotKicked(d.cmd);else receive(d,d.id||'host')});
+   p=peer=new Peer();isHost=false;p.on('open',()=>{const c=p.connect(key);c.on('open',()=>{conns=[c];status='joined';tries=0});c.on('data',d=>{if(p!=peer||!d)return;if(d.cmd=='kicked'||d.cmd=='banned')gotKicked(d.cmd);else if(d.cmd=='killed')die();else receive(d,d.id||'host')});
     c.on('close',()=>{if(p==peer&&tries++<5)setTimeout(()=>join(room),500+Math.random()*1500)})});p.on('error',()=>status='room full or unreachable')})}
 const nums=(a,n)=>Array.isArray(a)&&a.length==n&&a.every(Number.isFinite);
 function receive(d,id){if(!d||!nums(d.p,7)||!nums(d.l,3)||!nums(d.r,3)||!nums(d.k,6))return false;
@@ -1287,24 +1287,53 @@ function modeAnims(dt,t){const key=mode=='lobby'?'lobby':round?'round':hunt.on?'
  pedestals(dt,t);cardStep(dt)}
 
 // ---- mod panel: fly, speed, RPG, ban hammer ----
-const MD={fly:false,fast:false,item:'',open:false,btns:[],rockets:[],held:null,was:[0,0]};
-const panel=(label,i,fn,col)=>{const o=button(label,0,0,0,0,fn,col);buttons.pop();o.visible=false;o.scale.set(1.3,.75,1);o.userData.i=i;MD.btns.push(o)};
+const MD={bits:[],cool:0,fly:false,fast:false,item:'',open:false,btns:[],rockets:[],held:null,was:[0,0]};
+const panel=(label,col2,row,fn,col)=>{const o=button(label,0,0,0,0,()=>{fn();refresh()},col);buttons.pop();o.visible=false;o.scale.set(1.35,.8,1);o.userData={col2,row,label};MD.btns.push(o);return o};
+const head2=sign(['MOD MENU'],1.16,.2,0,0,0,0,'#ffd21a','#241038');head2.visible=false;
+function refresh(){head2.set(['MOD MENU: '+ROLE[myRole],'Players: '+(1+Object.keys(others).length)]);
+ for(const o of MD.btns){const l=o.userData.label,on={FLY:MD.fly,SPEED:MD.fast}[l],item={RPG:'rpg','KICK HAMMER':'kick','BAN HAMMER':'ham'}[l];
+  o.set([on!==undefined?l+(on?': ON':': OFF'):item&&MD.item==item?'> '+l+' <':l])}}
 function showPanel(on){MD.open=on&&!!myRole;if(MD.open){const h=headPos(),f=v(0,0,-1).applyQuaternion(headQuat()).setY(0).normalize(),yaw=Math.atan2(-f.x,-f.z);
- for(const o of MD.btns){o.position.copy(h).addScaledVector(f,1.1);o.position.y+=.35-o.userData.i*.17;o.rotation.y=yaw}}
+ const side=v(-f.z,0,f.x),base=h.clone().addScaledVector(f,1.2);head2.position.copy(base);head2.position.y+=.38;head2.rotation.y=yaw;refresh();
+ for(const o of MD.btns){o.position.copy(base).addScaledVector(side,o.userData.col2*.3);o.position.y+=.17-o.userData.row*.19;o.rotation.y=yaw}}
+ head2.visible=MD.open;
  for(const o of MD.btns){o.visible=MD.open;const j=buttons.indexOf(o);if(MD.open&&j<0)buttons.push(o);if(!MD.open&&j>=0)buttons.splice(j,1)}}
+const put=(g,geo,m,x,y,z,a,b,c,rx=0)=>{const o=part(geo,m,x,y,z,a,b,c,g);o.rotation.x=rx;return o};
+function weapon(k){const g=new THREE.Group(),steel2=mat(0x8d949c),dk=mat(0x1c1e22),gold2=mat(0xe0b030),wood=mat(0x6a4020),R2=1.5708;
+ if(k=='rpg'){const grn=mat(0x4a5d2e),red2=mat(0xb02020);put(g,cyl,grn,0,0,-.05,.055,.75,.055,R2);
+  for(const z of[-.4,-.12,.22])put(g,cyl,dk,0,0,z,.064,.035,.064,R2);put(g,cyl,wood,0,0,.08,.066,.22,.066,R2);
+  put(g,spike,dk,0,0,.4,.09,.14,.09,-R2);put(g,cyl,grn,0,0,-.48,.08,.14,.08,R2);put(g,spike,red2,0,0,-.62,.08,.16,.08,-R2);put(g,cyl,gold2,0,0,-.54,.083,.015,.083,R2);
+  for(const z of[-.2,.06])put(g,boxG,dk,0,-.11,z,.04,.13,.055,.25);put(g,boxG,dk,0,-.07,-.13,.012,.05,.08);
+  put(g,boxG,dk,-.07,.08,-.15,.035,.07,.1);put(g,low,basic(0x30ff60),-.07,.085,-.095,.014,.014,.006)}
+ else{const head=mat(k=='kick'?0x1870c0:0xc01818),glowC=basic(k=='kick'?0x60e0ff:0xff5030);
+  put(g,cyl,wood,0,.08,0,.026,.56,.026);for(let n=0;n<6;n++)put(g,cyl,dk,0,-.17+n*.035,0,.031,.018,.031);put(g,low,gold2,0,-.21,0,.045,.04,.045);
+  put(g,boxG,head,0,.42,0,.17,.18,.3);for(const d of[-1,1]){put(g,boxG,gold2,0,.42,d*.11,.185,.195,.03);put(g,boxG,steel2,0,.42,d*.175,.2,.21,.055);put(g,boxG,glowC,d*.088,.42,0,.006,.05,.14)}
+  put(g,cyl,gold2,0,.33,0,.04,.035,.04);put(g,spike,gold2,0,.56,0,.035,.1,.035)}
+ return g}
+function boom(p){const bits=[];const add=(col,size,vel2,life,grow)=>{const o=part(low,basic(col,{transparent:true,depthWrite:false}),p.x,p.y,p.z,size,size,size,scene);bits.push({o,v:vel2,life,grow,size,t:0})};
+ add(0xfff2a0,.2,v(0,0,0),.25,8);add(0xff7010,.25,v(0,0,0),.45,5);
+ for(let n=0;n<10;n++)add(0x333333,.15,v(Math.random()-.5,Math.random()*.8,Math.random()-.5).multiplyScalar(2),1,2);
+ for(let n=0;n<18;n++)add(0xffc030,.04,v(Math.random()-.5,Math.random()-.3,Math.random()-.5).multiplyScalar(9),.6,0);
+ MD.bits.push(...bits);if(ac){tone(90,30,ac.currentTime,.8,.8,ac.destination,'square');tone(160,40,ac.currentTime,.4,.5,ac.destination,'sawtooth')}}
+function die(){boom(headPos().add(v(0,-.4,0)));if(MD.fly)fly(false);toLobby();say('You were blown up!',4)}
+// rank is checked by the room host before anyone is knocked out
+function blast(id){if(isHost){const c=conns.find(o=>o.peer==id);if(c&&c.open)c.send({cmd:'killed'})}else for(const c of conns)if(c.open)c.send({cmd:'boom',to:id})}
 function equip(k){if(MD.held)scene.remove(MD.held);MD.item=MD.item==k?'':k;MD.held=null;if(!MD.item)return say('Put away');
- const g=MD.held=new THREE.Group();scene.add(g);const P2=(m,x,y,z,a,b,c)=>part(boxG,m,x,y,z,a,b,c,g);
- if(k=='rpg'){P2(mat(0x3d5a2a),0,0,-.1,.1,.1,.7);P2(mat(0xb02020),0,0,-.5,.14,.14,.14)}else{P2(mat(0x6a4020),0,.1,0,.05,.55,.05);P2(mat(k=='kick'?0x1870c0:0xc01818),0,.42,0,.2,.2,.36)}
+ const g=MD.held=weapon(k);scene.add(g);
  say({rpg:'RPG',ham:'Ban hammer',kick:'Kick hammer'}[k]+' ready')}
 function fly(on){MD.fly=on;vel.set(0,0,0);if(!on){const h=headPos();if(!open(Math.floor(h.x/S),Math.floor(h.z/S)))toLobby();settle()}}
-panel('FLY',0,()=>{fly(!MD.fly);say('Fly '+(MD.fly?'on':'off'))},'#146');
-panel('SPEED BOOST',1,()=>{MD.fast=!MD.fast;say('Speed boost '+(MD.fast?'on':'off'))},'#164');
-panel('RPG',2,()=>equip('rpg'),'#a05a00');
-panel('BAN HAMMER',3,()=>equip('ham'),'#700');
-panel('KICK HAMMER',4,()=>equip('kick'),'#146a6a');
-panel('CLOSE',5,()=>showPanel(false),'#333');
+panel('FLY',-1,0,()=>{fly(!MD.fly)},'#146');
+panel('SPEED',1,0,()=>{MD.fast=!MD.fast},'#164');
+panel('RPG',-1,1,()=>equip('rpg'),'#a05a00');
+panel('KICK HAMMER',1,1,()=>equip('kick'),'#146a6a');
+panel('BAN HAMMER',-1,2,()=>equip('ham'),'#700');
+panel('PUT AWAY',1,2,()=>{if(MD.item)equip(MD.item)},'#444');
+panel('LOBBY',-1,3,()=>{toLobby();showPanel(false)},'#14507a');
+panel('STAFF ROOM',1,3,()=>{toLobby();go(36,Y,132.5);showPanel(false)},'#5a2a80');
+panel('CLOSE',0,4,()=>showPanel(false),'#333');
 function useItem(){if(!myRole||!MD.item)return;const h=headPos(),f=v(0,0,-1).applyQuaternion(headQuat());
- if(MD.item=='rpg'){if(MD.rockets.length>5)return;const o=part(boxG,basic(0xff8020),h.x,h.y-.15,h.z,.12,.12,.12,scene);MD.rockets.push({o,d:f,t:0});if(ac)tone(200,60,ac.currentTime,.4,.4,ac.destination,'sawtooth');return}
+ if(MD.item=='rpg'){if(MD.cool>0)return;MD.cool=.8;const o=weapon('rpg');o.position.copy(h).addScaledVector(f,.5);o.position.y-=.15;o.quaternion.copy(headQuat());scene.add(o);
+  for(const c of[...o.children])if(c.position.z>-.45)o.remove(c);MD.rockets.push({o,d:f,t:0});if(ac)tone(200,60,ac.currentTime,.4,.4,ac.destination,'sawtooth');return}
  let best=null,bd=3.5;for(const[id,o]of Object.entries(others)){const d=v(o.d.p[0],o.d.p[1],o.d.p[2]).sub(h),l=d.length();if(l<bd&&d.normalize().dot(f)>.5){best=[id,o];bd=l}}
  if(ac)tone(120,40,ac.currentTime,.2,.5,ac.destination,'square');if(!best)return say('Swing! Nobody in reach');
  const[id,o]=best,cmd=MD.item=='kick'?'kick':'ban';if(cmd=='ban'&&myRole<2)return say('Only the owner can ban');if(id=='host')return say('The room host cannot be removed',4);if((o.role|0)>=myRole)return say('You cannot remove them');
@@ -1318,8 +1347,12 @@ function modStep(dt,s){modBtn.style.display=myRole&&playing&&!s?'block':'none';u
  if(MD.fly&&myRole){const ix=mx+(keys.KeyD||0)-(keys.KeyA||0)+sx,iz=my+(keys.KeyS||0)-(keys.KeyW||0)+sz,f=v(0,0,-1).applyQuaternion(headQuat()),r=v(1,0,0).applyQuaternion(headQuat()),k=(MD.fast?9:4.5)*dt;
   rig.position.addScaledVector(f,-iz*k).addScaledVector(r,ix*k);rig.position.y+=((keys.Space?1:0)-(keys.KeyC?1:0))*k}
  if(MD.held){const q=headQuat();if(s){hands[1].g.getWorldPosition(MD.held.position);hands[1].g.getWorldQuaternion(MD.held.quaternion)}else{MD.held.position.copy(headPos()).add(v(.35,-.35,-.6).applyQuaternion(q));MD.held.quaternion.copy(q)}}
- for(const r of[...MD.rockets]){r.t+=dt;if(!r.boom){r.o.position.addScaledVector(r.d,14*dt);const p=r.o.position;if(r.t>2||!open(Math.floor(p.x/S),Math.floor(p.z/S))){r.boom=r.t;if(ac)tone(90,30,ac.currentTime,.7,.7,ac.destination,'square')}}
-  else{const a=r.t-r.boom;r.o.scale.setScalar(.12+a*5);if(a>.35){scene.remove(r.o);MD.rockets.splice(MD.rockets.indexOf(r),1)}}}}
+ MD.cool-=dt;
+ for(const r of[...MD.rockets]){r.t+=dt;let hit=false;for(let n=0;n<4&&!hit;n++){r.o.position.addScaledVector(r.d,3.5*dt);const p=r.o.position,cx=Math.floor(p.x/S),cz=Math.floor(p.z/S);
+   hit=!open(cx,cz)||p.y<floorY(p.z,cz)||solids.some(c=>p.x>c[0]&&p.x<c[1]&&p.z>c[2]&&p.z<c[3]&&(c[4]===undefined||p.y>c[4]&&p.y<c[5]))||Object.values(others).some(o=>Math.hypot(o.d.p[0]-p.x,o.d.p[2]-p.z)<.6&&Math.abs(o.d.p[1]-.35-p.y)<.8)}
+  if(hit||r.t>2){const p=r.o.position.clone();p.addScaledVector(r.d,-.15);boom(p);scene.remove(r.o);MD.rockets.splice(MD.rockets.indexOf(r),1);
+   if(myRole)for(const[id,o]of Object.entries(others))if(v(o.d.p[0],o.d.p[1]-.35,o.d.p[2]).distanceTo(p)<2){blast(id);say('Boom! Got '+who(o))}}}
+ for(const b of[...MD.bits]){b.t+=dt;b.o.position.addScaledVector(b.v,dt);b.o.scale.setScalar(b.size*(1+b.grow*b.t));b.o.material.opacity=Math.max(0,1-b.t/b.life);if(b.t>b.life){scene.remove(b.o);b.o.material.dispose();MD.bits.splice(MD.bits.indexOf(b),1)}}}
 
 renderer.setAnimationLoop((time,frame)=>{if(!loadScreen)makeLoading();xrFrame=frame;const dt=Math.min(clock.getDelta(),.05);loading(dt);
  let ix=mx+(keys.KeyD||0)-(keys.KeyA||0),iz=my+(keys.KeyS||0)-(keys.KeyW||0),turn=0;
