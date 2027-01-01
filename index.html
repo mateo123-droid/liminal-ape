@@ -515,7 +515,8 @@ for(const x of[22.5,47.5])for(let i=0;i<14;i++)P(stick,i%2?redW:snowM,x,Y+.1+i*.
 const oct=new THREE.CylinderGeometry(1,1,1,8);
 const dots=col=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle=col;
  for(let y=0;y<128;y+=6)for(let x=(y/6%2)*3;x<128;x+=6){const s=1+y/32,inset=(128-y)*.18;if(x>inset&&x<128-inset)g.fillRect(x,y,s,s)}g.fillRect(0,116,128,12);return new THREE.CanvasTexture(c)};
-const statue=(x,z,k)=>{const g=new THREE.Group();g.position.set(x,Y+.65,z-.05);scene.add(g);const q=new THREE.Quaternion().setFromAxisAngle(UP,Math.PI);
+const statues=[];
+const statue=(x,z,k)=>{const g=new THREE.Group();g.position.set(x,Y+.65,z-.05);scene.add(g);statues.push({g,k,x,z,turn:0});const q=new THREE.Quaternion().setFromAxisAngle(UP,Math.PI);
  if(k==0){const h=hollow(g);pose(h,v(0,1.3,0),q,[v(.38,.25,.2),v(-.38,.25,.2)],1);
   for(const d of[-1,1]){part(stick,crate,d*.13,.28,0,.025,.3,.025,h.head).rotation.z=-d*.5;for(const[a,b]of[[.17,.3],[.24,.38]])part(stick,crate,d*a,b,0,.016,.16,.016,h.head).rotation.z=d*.5}return}
  if(k==1){const m=mat(0x7a2418);part(low,m,0,.5,0,.24,.38,.22,g).rotation.x=.4;part(low,m,0,.95,.12,.2,.17,.3,g);part(spike,m,0,.96,.48,.13,.34,.13,g).rotation.x=Math.PI/2;
@@ -524,7 +525,7 @@ const statue=(x,z,k)=>{const g=new THREE.Group();g.position.set(x,Y+.65,z-.05);s
  const s=monkey({c:4,h:0,g:0,s:0},g);pose(s,v(0,1.05,0),q,[v(.38,.35,.2),v(-.38,.35,.2)],1,null,null);
  if(k==2)for(const[a,b,c]of[[-.08,.62,.2],[.1,.5,.19],[.03,.8,.2],[.07,1.08,.23]])part(low,redW,a,b,c,.07,.08,.04,g);
  else{part(spike,redW,0,.33,0,.15,.3,.15,s.head);part(brim,snowM,0,.2,0,.17,.06,.17,s.head)}};
-[['BE THE MONSTER','#ff4040',29.25,0,()=>go(27,Y,60.8)],['EXPLORE','#40a8ff',33.75,1,()=>go(45,Y,60.8)],['INFECTION','#ffa030',38.25,2,()=>startInfection()],['THE MINES','#80ff30',42.75,3,()=>go(4,Y,70.5)]].forEach(([t,c,x,k,fn])=>{
+[['BE THE MONSTER','#ff4040',29.25,0,()=>go(27,Y,60.8)],['EXPLORE','#40a8ff',33.75,1,()=>go(45,Y,60.8)],['INFECTION','#ffa030',38.25,2,()=>startInfection()],['THE MINES','#80ff30',42.75,3,()=>{go(4,Y,70.5);banner('THE MINES','#80ff30')}]].forEach(([t,c,x,k,fn])=>{
  const z=62.3,col=new THREE.Color(c).getHex();
  for(const[m,y,r,h]of[[dark,.14,.78,.28],[beam,.4,.66,.24],[dark,.56,.55,.08]])P(oct,m,x,Y+y,z,r,h,r).rotation.y=Math.PI/8;
  P(boxG,lit(col),x,Y+.61,z+.43,.85,.05,.04);
@@ -1009,7 +1010,7 @@ onblur=()=>{for(const k in keys)keys[k]=0;mx=my=0};
 
 // ---- portals ----
 function portals(){if(mode!='lobby'||H.z>=61)return;
- if(Math.abs(H.x-27)<1.2){go(36,Y,135+FAR);showHunt();say('Choose your monster, map and game mode',4)}
+ if(Math.abs(H.x-27)<1.2){go(36,Y,135+FAR);showHunt();banner('MONSTER ROOM','#ff4040');say('Choose your monster, map and game mode',4)}
  else if(Math.abs(H.x-45)<1.2){mode='explore';alive=0;go(10.5,0,16.5)}}
 // ---- monster AI: patrol, search, chase ----
 const LV=[{name:'EASY',n:1,speed:.75,sight:9,fov:.6,hear:5,memory:4},{name:'NORMAL',n:2,speed:1,sight:13,fov:.35,hear:8,memory:8},{name:'HARD',n:3,speed:1.2,sight:18,fov:0,hear:12,memory:14}];
@@ -1062,6 +1063,57 @@ const PROPS=[['chair',40.5,0,7.5],['desk',55.5,0,10.5],['locker',64.5,0,4.5],['b
 if(THREE.GLTFLoader){const loader=new THREE.GLTFLoader();for(const[name,x,y,z]of PROPS)loader.load(`models/${name}.glb`,g=>{const o=g.scene,box3=new THREE.Box3().setFromObject(o),size=box3.getSize(v(0,0,0));
  o.scale.setScalar(1/Math.max(size.x,size.y,size.z,.001));box3.setFromObject(o);const c=box3.getCenter(v(0,0,0));o.position.set(x-c.x,y-box3.min.y,z-c.z);scene.add(o);solids.push([x-.4,x+.4,z-.4,z+.4,y,y+1])},undefined,()=>{})}
 for(const h of hands){h.g.children[0].visible=false;h.g.addEventListener('connected',e=>h.src=e.data)}
+// ---- game mode animations ----
+const addMat=c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+const hoop=new THREE.TorusGeometry(1,.025,6,32),chip=new THREE.BoxGeometry(1,1,1),COL=[0xff4040,0x40a8ff,0xffa030,0x80ff30];
+// rings rise up each pedestal and embers circle it
+for(const p of statues){p.rings=[0,1,2].map(()=>{const o=new THREE.Mesh(hoop,addMat(COL[p.k]));o.rotation.x=1.5708;scene.add(o);return o});
+ p.bits=Array.from({length:10},()=>{const o=new THREE.Mesh(chip,addMat(COL[p.k]));o.scale.setScalar(.025);scene.add(o);return o})}
+function pedestals(dt,t){for(const p of statues){const dx=H.x-p.x,dz=H.z-p.z,d=Math.hypot(dx,dz),show=d<28,close=d<3.5&&Math.abs(H.y-Y-1)<2;
+  p.g.visible=show;for(const o of[...p.rings,...p.bits])o.visible=show;if(!show)continue;
+  // statues turn to watch you when you walk up
+  p.turn+=((close?Math.atan2(dx,dz):0)-p.turn)*Math.min(1,dt*4);
+  const g=p.g,base=Y+.65,fast=close?1.8:1,a=t*fast;let y=0,rx=0,ry=0,rz=0,sc=1,fwd=0;
+  if(p.k==0){const lunge=Math.pow(Math.max(0,Math.sin(a*1.3)),8);y=Math.sin(a*2)*.035;rz=Math.sin(a*.9)*.07;rx=lunge*.35;fwd=lunge*.18;sc=1+lunge*.08}
+  if(p.k==1){const hop=Math.abs(Math.sin(a*2.4));y=hop*.16;sc=.94+hop*.08;ry=Math.sin(a*.8)*.6}
+  if(p.k==2){const fit=Math.sin(a*.9)>.6?1:.15;rz=Math.sin(a*31)*.08*fit;rx=Math.sin(a*23)*.05*fit;y=Math.sin(a*1.7)*.03;sc=1+Math.sin(a*4)*.035}
+  if(p.k==3){const c=(a*.8)%1,swing=c<.7?-c/.7*.3:-.3+(c-.7)/.3*.75;rx=swing;y=Math.max(0,-swing)*.12}
+  g.position.set(p.x,base+y,p.z-.05+fwd);g.rotation.set(rx,p.turn+ry,rz);g.scale.setScalar(sc);
+  p.rings.forEach((o,i)=>{const k=(t*.35*fast+i/3)%1;o.position.set(p.x,base+k*1.15,p.z);o.scale.setScalar(.6-k*.18);o.material.opacity=Math.sin(k*Math.PI)*(close?.9:.45)});
+  p.bits.forEach((o,i)=>{const ang=a*(.7+i%3*.25)+i*.628,k=(t*.22+i*.1)%1;o.position.set(p.x+Math.cos(ang)*.65,base+k*1.4,p.z+Math.sin(ang)*.65);o.rotation.set(ang,ang*2,0);o.material.opacity=1-k})}}
+
+// a title card slams in when a mode starts
+const card=new THREE.Group();card.visible=false;scene.add(card);
+const top=(g,m)=>{const o=new THREE.Mesh(g,m);m.depthTest=false;o.renderOrder=20;card.add(o);return o};
+const title=top(new THREE.PlaneGeometry(1,.22),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false}));title.renderOrder=22;
+const spins=[.62,.72].map(r=>{const o=top(new THREE.TorusGeometry(r,.012,6,48,4.6),addMat(0xffffff));return o});
+const shards=Array.from({length:24},()=>top(chip,addMat(0xffffff)));
+let cardAge=9;const LAST=2.4;
+function banner(text_,color){title.material.map?.dispose();title.material.map=text([text_],1,.22,color,'rgba(0,0,0,.75)');title.material.needsUpdate=true;
+ for(const o of[...spins,...shards])o.material.color.set(color);cardAge=0;card.visible=true;card.userData.fresh=true;
+ if(ac){const a=ac.currentTime;tone(90,40,a,.9,.5,ac.destination,'sawtooth');tone(220,660,a+.1,.5,.25,ac.destination,'triangle')}
+ for(const h of hands)h.src?.gamepad?.hapticActuators?.[0]?.pulse(.6,120)}
+function cardStep(dt){if(cardAge>=LAST){card.visible=false;return}cardAge+=dt;
+ const q=headQuat(),spot_=v(0,.08,-1.7).applyQuaternion(q).add(headPos());
+ // drifts after your head instead of being glued to it, which is easier on the eyes in VR
+ if(card.userData.fresh){card.position.copy(spot_);card.userData.fresh=false}else card.position.lerp(spot_,Math.min(1,dt*5));card.quaternion.copy(q);
+ const k=Math.min(1,cardAge/.45),pop=1+2.7*Math.pow(k-1,3)+1.7*Math.pow(k-1,2),fade=Math.min(1,(LAST-cardAge)/.5);
+ title.scale.setScalar(Math.max(.01,pop));title.material.opacity=fade;
+ spins.forEach((o,i)=>{o.rotation.z=cardAge*(i?-3:4);o.scale.set(Math.max(.01,pop),Math.max(.01,pop)*.45,1);o.material.opacity=fade*.8});
+ shards.forEach((o,i)=>{const a=i*.2618,r=.25+cardAge*(.5+i%4*.18);o.position.set(Math.cos(a)*r,Math.sin(a)*r*.55,0);o.rotation.z=a+cardAge*6;o.scale.set(.05,.012,.012);o.material.opacity=Math.max(0,1-cardAge/1.1)})}
+
+// watch for a mode starting, however it was chosen
+let wasKey='lobby';
+function modeAnims(dt,t){const key=mode=='lobby'?'lobby':round?'round':hunt.on?'hunt':mode;
+ if(key!=wasKey){wasKey=key;
+  if(key=='monster')banner('YOU ARE THE '+MONSTERS[kin][0],'#ff4040');
+  if(key=='hunt')banner(MAPS[hunt.map][0]+': '+HUNTS[hunt.mode][0],'#ff4040');
+  if(key=='round')banner('SURVIVE THE '+TYPES[round.k][0],'#ffd36b');
+  if(key=='explore')banner('EXPLORE','#40a8ff');
+  if(key=='infect')banner('INFECTION','#ffa030');
+  if(key=='spectate')banner('SPECTATING','#c59cff')}
+ pedestals(dt,t);cardStep(dt)}
+
 renderer.setAnimationLoop((time,frame)=>{if(!loadScreen)makeLoading();xrFrame=frame;const dt=Math.min(clock.getDelta(),.05);loading(dt);
  let ix=mx+(keys.KeyD||0)-(keys.KeyA||0),iz=my+(keys.KeyS||0)-(keys.KeyW||0),turn=0;
  const s=renderer.xr.getSession();if(s)for(const src of s.inputSources){const a=src.gamepad?.axes;if(!a||a.length<4)continue;
@@ -1077,7 +1129,7 @@ renderer.setAnimationLoop((time,frame)=>{if(!loadScreen)makeLoading();xrFrame=fr
  const cx=Math.floor(H.x/S),cz=Math.floor(H.z/S);if(!s&&mode!='spectate'&&open(cx,cz))rig.position.y=up?-1.8:floorY(H.z,cz);
  if(at(cx,cz)=='x'&&!found.has(cx+','+cz)){found.add(cx+','+cz);say(`Hidden passage ${found.size} of 3`,4)}
  if((msgT-=dt)<0)msg.textContent='';
- playing=menu.style.display=='none';if(playing){portals();infect(dt,time/1000);boards(dt,time/1000);bunker(dt);game(dt,time/1000);monster(dt,time/1000);dread(dt)}social(dt);headsetText();
+ playing=menu.style.display=='none';if(playing){portals();infect(dt,time/1000);boards(dt,time/1000);bunker(dt);game(dt,time/1000);monster(dt,time/1000);dread(dt)}modeAnims(dt,time/1000);social(dt);headsetText();
  homeBtn.style.display=playing&&!s&&mode!='lobby'?'block':'none';
  sky.intensity=mode=='lobby'?1.5:.55;flakes.visible=mode=='lobby';if(flakes.visible)snowFall(dt);
  fl=Math.random()<.05?(Math.random()<.5?.1:1):fl;U.fl.value=fl;fm.color.setScalar(.2+.8*fl);U.head.value.copy(H);U.dir.value.copy(F);
