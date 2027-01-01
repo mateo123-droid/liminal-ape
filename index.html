@@ -842,23 +842,33 @@ function makeLoading(){const c=document.createElement('canvas');c.width=c.height
  card.position.z=-1.8;back.renderOrder=100;card.renderOrder=101;card.frustumCulled=false;camera.add(back,card);
  loadScreen={g:c.getContext('2d'),tx,back,card};
  renderer.xr.addEventListener('sessionstart',()=>{loadT=0;loadPct=-1;back.visible=card.visible=true})}
-function drawLoading(g,p){const dot=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()},box=(col,x,y,w,h)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
- box('#000',0,0,1024,1024);for(let i=0;i<90;i++)box(i%3?'#fff':'#bff',(i*397)%1024,(i*i*53+p*3)%1024,6+i%3*3,6+i%3*3);
+// original winter tune, scheduled a little ahead so it never stutters
+let noteAt=0,mStep=0,animT=0,drawn=0;
+function music(){if(!ac||ac.state!=='running')return;if(noteAt<ac.currentTime)noteAt=ac.currentTime+.05;
+ const lead=[659,784,880,784,659,587,523,0,587,659,784,659,587,523,440,0,659,784,880,1047,880,784,659,0,587,659,587,523,494,523,523,0],bass=[131,110,87,98],v=mode=='lobby'?1:.35;
+ while(noteAt<ac.currentTime+.3){const n=lead[mStep%32];if(n){tone(n,n,noteAt,.26,.09*v,ac.destination,'triangle');tone(n*2,n*2,noteAt,.14,.02*v,ac.destination,'sine')}
+  if(mStep%4==0){const b=bass[(mStep/8|0)%4];tone(b,b,noteAt,.5,.12*v,ac.destination,'sine')}
+  if(mStep%2)tone(4200,3800,noteAt,.04,.012*v,ac.destination,'square');mStep++;noteAt+=.24}}
+// Christmas bulbs twinkle once you are in
+let bulbBase=null;function twinkle(){bulbBase=bulbBase||bulbs.map(m=>m.color.clone());bulbs.forEach((m,i)=>m.color.copy(bulbBase[i]).multiplyScalar(.7+.3*Math.sin(animT*5+i*1.9)))}
+function drawLoading(g,p){const t=animT,bob=Math.sin(t*4)*10,blink=t%2.4<.14;const dot=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()},box=(col,x,y,w,h)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+ box('#000',0,0,1024,1024);for(let i=0;i<90;i++)box(i%3?'#fff':'#bff',((i*397)%1024+Math.sin(t+i)*14),(i*i*53+t*(50+i%4*22))%1024,6+i%3*3,6+i%3*3);
  // the player's own ape: their fur colour, light face and chest, party hat
+ g.save();g.translate(0,bob);
  const fur='#'+COLORS[look.c].toString(16).padStart(6,'0'),skin='#a08c88',oval=(x,y,rx,ry,col)=>{g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fill()};
- g.strokeStyle=fur;g.lineCap='round';g.lineWidth=50;for(const d of[-1,1]){g.beginPath();g.moveTo(512+d*120,395);g.lineTo(512+d*175,575);g.stroke();oval(512+d*180,593,34,22,skin);dot(512+d*118,395,45,fur)}
+ g.strokeStyle=fur;g.lineCap='round';g.lineWidth=50;for(const d of[-1,1]){g.beginPath();const w=d>0?Math.max(0,Math.sin(t*6))*150:0;g.moveTo(512+d*120,395);g.lineTo(512+d*(175+w*.5),575-w*1.6);g.stroke();oval(512+d*(180+w*.5),593-w*1.6,34,22,skin);dot(512+d*118,395,45,fur)}
  oval(512,470,135,135,fur);oval(512,482,62,90,skin);
  for(const d of[-1,1]){dot(512+d*128,270,38,fur);dot(512+d*132,270,22,skin)}
  oval(512,255,128,138,fur);oval(512,300,96,84,skin);oval(512,225,104,26,fur);
- for(const d of[-1,1]){dot(512+d*42,270,18,'#e89620');dot(512+d*40,272,9,'#111');dot(512+d*36,266,4,'#fff');oval(512+d*22,312,13,10,'#1a1a1a')}
+ for(const d of[-1,1]){if(blink){g.fillStyle='#111';g.fillRect(512+d*42-18,268,36,7);oval(512+d*22,312,13,10,'#1a1a1a');continue}dot(512+d*42,270,18,'#e89620');dot(512+d*40,272,9,'#111');dot(512+d*36,266,4,'#fff');oval(512+d*22,312,13,10,'#1a1a1a')}
  g.strokeStyle='#1a1a1a';g.lineWidth=9;g.beginPath();g.arc(512,300,55,.6,2.54);g.stroke();
- g.fillStyle='#8a46c8';g.beginPath();g.moveTo(455,130);g.lineTo(512,22);g.lineTo(569,130);g.fill();
+ g.fillStyle='#8a46c8';g.beginPath();g.moveTo(455,130);g.lineTo(512,22);g.lineTo(569,130);g.fill();g.restore();
  g.textAlign='center';g.fillStyle='#ff3348';g.font='italic 900 124px sans-serif';g.fillText('ECHO APE',512,700);
  g.fillStyle='#ffc83a';g.font='bold 46px monospace';g.fillText('LOADING '+p+'%',512,790);
- for(let i=0;i<24;i++)box(i<p*.24?'#3dff7a':'#0f3a20',176+i*28,825,23,32);
+ for(let i=0;i<24;i++)box(i<p*.24?(i==(t*14|0)%24?'#fff':'#3dff7a'):'#0f3a20',176+i*28,825,23,32);
  g.fillStyle='#888';g.font='34px monospace';g.fillText('v1.0  winter update',512,940)}
-function loading(dt){if(!loadScreen||!loadScreen.card.visible)return;loadT+=dt;const p=Math.min(100,Math.floor(loadT*22));
- if(p!=loadPct){loadPct=p;drawLoading(loadScreen.g,p);loadScreen.tx.needsUpdate=true}
+function loading(dt){animT+=dt;music();twinkle();if(!loadScreen||!loadScreen.card.visible)return;loadT+=dt;const p=Math.min(100,Math.floor(loadT*22));
+ if(p!=loadPct||animT-drawn>.05){loadPct=p;drawn=animT;drawLoading(loadScreen.g,p);loadScreen.tx.needsUpdate=true}
  if(loadT>5)loadScreen.card.visible=loadScreen.back.visible=false}
 // ---- leaderboard, safety and how to play ----
 let lb=null,pick2=0,lbT=0,beatT=0;const muted2=new Set();
