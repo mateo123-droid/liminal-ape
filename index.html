@@ -656,10 +656,10 @@ button('START HUNT',36,-2.7,129.15,0,()=>startHunt(),'#164').scale.setScalar(3.5
 button('LEAVE',36,-3.5,129.15,0,()=>go(36,Y,73),'#444').scale.setScalar(2);
 if(0)for(const x of[27,45]){const h=hollow(scene),q=new THREE.Quaternion().setFromAxisAngle(UP,Math.PI);pose(h,v(x,-1.9,130.5),q,[v(x+.5,-3,130.9),v(x-.5,-3,130.9)],1);halo(0xff2010,x,-2.5,129.2,3,3)}
 for(const o of scene.children.slice(m0))o.position.z+=FAR;for(const c of solids.slice(n0)){c[2]+=FAR;c[3]+=FAR}
-MONSTERS.forEach(([n,need,ab],i)=>{const x=[25.5,28,30.5,41.5,44,46.5][i],z=130.3,g=new THREE.Group();g.position.set(x,Y+.5,z);scene.add(g);
+MONSTERS.forEach(([n,need,ab],i)=>{const x=[25.5,28,30.5,41.5,44,46.5][i],z=130.3+FAR,g=new THREE.Group();g.position.set(x,Y+.5,z);scene.add(g);
  P(brim,dark,x,Y+.25,z,.85,.5,.85);P(brim,basic([0xff3030,0x9dff20,0xffa000,0xeeeeee,0x30e0ff,0xff1000][i]),x,Y+.52,z,.75,.03,.75);
  const h=morph(hollow(g),i),q=new THREE.Quaternion().setFromAxisAngle(UP,Math.PI);pose(h,v(0,1.35,0),q,[v(.42,.35,.25),v(-.42,.35,.25)],1);
- sign([n,'Ability: '+ab,need+' catches'],1.9,.75,x,-1.25,129.14,0,'#fff','#200808');
+ sign([n,'Ability: '+ab,need+' catches'],1.9,.75,x,-1.25,129.14+FAR,0,'#fff','#200808');
  const b=button('CHOOSE',x,Y+.3,z+.9,0,()=>{if(best<need)return say(`${n} unlocks at ${need} catches. You have ${best}`,4);kin=i;try{localStorage.setItem('echoape-kin',i)}catch(e){}showHunt();say(`You are now the ${n}. Ability: ${ab}`,4)},'#640');b.scale.setScalar(2);block(x,z,.85,1)});
 function huntSpot(){const start=cell(v(MAPS[hunt.map][1][0],0,MAPS[hunt.map][1][2]));
  const ok=[];for(let x=0;x<24;x++)for(let z=0;z<20;z++){const k=kind(x,z);
@@ -693,7 +693,7 @@ SPECS.forEach((n,i)=>stand(along(i,SPECS.length,50,60.5),99,Math.PI,n,wear('g',i
 COLORS.forEach((c,i)=>{const z=along(i,COLORS.length,86.5,97.5);P(brim,dark,62,Y+.4,z,.4,.8,.4);const o=part(low,mat(c),62,Y+1.1,z,.28,.28,.28,scene);o.fn=wear('c',i);buttons.push(o);block(62,z,.3,1.2)});
 [['No outfit',0],['Vest',20],['Hazmat',50],['Cape',90]].forEach(([n,c],i)=>stand(54,87.6+i*2.9,-Math.PI/2,bag.own.includes(i)?n:`${n} ${c}`,o=>{if(!bag.own.includes(i)){if(bag.scrap<c)return say(`Need ${c} scrap`);bag.scrap-=c;bag.own.push(i);o.set([n])}look.s=i;dress();keep();show()},g=>{const b=new THREE.Group();g.add(b);const t=new THREE.Mesh(apeBody,[mat(COLORS[1]),apeSkin,silver]);b.add(t);outfit(i,b)}));
 button('SURPRISE ME',48.3,Y+1.1,88,Math.PI/2,()=>{look.h=Math.random()*HATS.length|0;look.g=Math.random()*SPECS.length|0;dress()},'#a10f0f').scale.setScalar(2);}
-{const shop=new THREE.Group();shop.position.set(9,0,-25);scene.add(shop);const W=(m,x,y,z,a,b,c,g=boxG)=>part(g,m,x,y,z,a,b,c,shop);
+{const shop=new THREE.Group();shop.position.set(72,0,197);shop.rotation.y=Math.PI;scene.add(shop);const W=(m,x,y,z,a,b,c,g=boxG)=>part(g,m,x,y,z,a,b,c,shop);
 // giant santa ape on a snow mound
 W(snowM,36,Y+.15,112,1.9,.3,1.9,brim);W(snowM,36,Y+.3,112,1.4,.6,1.4,low);
 for(let i=0;i<32;i++){const t=i*.196;W(green,36+Math.cos(t)*1.9,Y+.3,112+Math.sin(t)*1.9,.24,.16,.24,low)}
@@ -705,7 +705,7 @@ for(let i=0;i<32;i++){const t=i*.196;W(green,36+Math.cos(t)*1.9,Y+.3,112+Math.si
  part(spike,snowM,0,-.27,-.2,.13,.3,.08,st.head).rotation.x=Math.PI;
  part(brim,dark,0,-.52,0,.24,.06,.19,st.body);part(boxG,lit(0xffc020),0,-.52,-.2,.08,.07,.02,st.body)}
 W(dark,36,Y+.6,114.1,.1,1.2,.1);W(dark,36,Y+1.25,114.1,.8,.55,.08);
-block(45,87,1.4,3);}
+block(36,85,1.4,3);}
 let grind=0;const cog=new THREE.Group();cog.position.set(24.02,-2.5,76.2);scene.add(cog);
 part(ring,orange,0,0,0,.24,.24,.6,cog).rotation.y=Math.PI/2;for(let i=0;i<6;i++)part(boxG,orange,0,0,0,.03,.58,.05,cog).rotation.x=i*.524;
 button('RECYCLE',23.98,-3.4,76.6,1.5708,()=>{if(!bag.loot)return say('Nothing to recycle. Go mine some ore');const got=bag.loot*5;bag.scrap+=got;say(`Recycled ${bag.loot} loot into ${got} scrap`,4);bag.loot=0;grind=2.5;burst(v(24.2,-2.5,76.2),30,gold);if(ac)tone(90,300,ac.currentTime,2,.3,ac.destination,'sawtooth');keep();show()},'#164').scale.setScalar(1.8);
