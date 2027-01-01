@@ -1084,10 +1084,10 @@ function pedestals(dt,t){for(const p of statues){const dx=H.x-p.x,dz=H.z-p.z,d=M
 
 // a title card slams in when a mode starts
 const card=new THREE.Group();card.visible=false;scene.add(card);
-const top=(g,m)=>{const o=new THREE.Mesh(g,m);m.depthTest=false;o.renderOrder=20;card.add(o);return o};
-const title=top(new THREE.PlaneGeometry(1,.22),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false}));title.renderOrder=22;
-const spins=[.62,.72].map(r=>{const o=top(new THREE.TorusGeometry(r,.012,6,48,4.6),addMat(0xffffff));return o});
-const shards=Array.from({length:24},()=>top(chip,addMat(0xffffff)));
+const onCard=(g,m)=>{const o=new THREE.Mesh(g,m);m.depthTest=false;o.renderOrder=20;card.add(o);return o};
+const title=onCard(new THREE.PlaneGeometry(1,.22),new THREE.MeshBasicMaterial({transparent:true,depthWrite:false}));title.renderOrder=22;
+const spins=[.62,.72].map(r=>{const o=onCard(new THREE.TorusGeometry(r,.012,6,48,4.6),addMat(0xffffff));return o});
+const shards=Array.from({length:24},()=>onCard(chip,addMat(0xffffff)));
 let cardAge=9;const LAST=2.4;
 function banner(text_,color){title.material.map?.dispose();title.material.map=text([text_],1,.22,color,'rgba(0,0,0,.75)');title.material.needsUpdate=true;
  for(const o of[...spins,...shards])o.material.color.set(color);cardAge=0;card.visible=true;card.userData.fresh=true;
