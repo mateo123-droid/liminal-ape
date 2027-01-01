@@ -252,7 +252,7 @@ function gorilla(dt){if(needsCalibrate&&!calibrate())return;
  const shift=d=>{rig.position.add(d);head.add(d)};
  const keepOut=()=>{let grounded=false;for(const feet of[false,true]){const r=feet?.24:.15,b=head.clone();if(feet)b.y=rig.position.y+heightOffset+r;const b0=b.clone();
    if(resolveSphere(b,r,n)){const push=b.sub(b0);shift(push);if(push.lengthSq()>1e-10){push.normalize();const into=vel.dot(push);if(into<0)vel.addScaledVector(push,-into);if(push.y>.7)grounded=true}}}return grounded};
- vel.y-=GRAVITY*dt;
+ vel.y-=GRAVITY*(style()?.[1]??1)*dt;
  const steps=Math.max(1,Math.ceil(vel.length()*dt/.1));let grounded=false;
  for(let i=0;i<steps;i++){const q=MD.fast&&myRole?1.8:1;shift(v(vel.x*q,vel.y,vel.z*q).multiplyScalar(dt/steps));if(keepOut())grounded=true}
  const corr=v(0,0,0);let planted=0;
@@ -268,7 +268,7 @@ function gorilla(dt){if(needsCalibrate&&!calibrate())return;
  if(grounded&&!planted){const f=Math.exp(-6*dt);vel.x*=f;vel.z*=f}
  // momentum: remember how fast your hands moved you, then launch on release
  if(planted){hist.push(rig.position.clone().sub(before).divideScalar(dt));if(hist.length>6)hist.shift()}
- else if(wasPlanted&&hist.length){vel.set(0,0,0);for(const a of hist)vel.add(a);vel.divideScalar(hist.length);if(vel.length()>1.2)vel.multiplyScalar(JUMP_BOOST*(bag.boots?1.25:1));vel.clampLength(0,MAX_SPEED);hist=[]}
+ else if(wasPlanted&&hist.length){vel.set(0,0,0);for(const a of hist)vel.add(a);vel.divideScalar(hist.length);if(vel.length()>1.2)vel.multiplyScalar(JUMP_BOOST*(bag.boots?1.25:1));const c=style();if(c&&vel.length()>1.2){vel.x*=c[2];vel.z*=c[2];vel.y*=c[0]/3.4;cry(kin,.4)}vel.clampLength(0,MAX_SPEED);hist=[]}
  wasPlanted=planted>0;
  // hands slide down walls unless you hold grip
  for(const h of hands)if(h.touching&&h.normal.y<.5&&!h.src?.gamepad?.buttons[1]?.pressed)h.anchor.y-=1.1*dt;
@@ -442,18 +442,31 @@ function pose(m,hp,hq,hs,t,rot,curl){m.head.position.copy(hp);m.head.quaternion.
   const el=sh.clone().lerp(wr,.5).addScaledVector(right,a.d*bend).addScaledVector(ahead,-bend*.6);el.y-=bend*.7;
   a.cap.position.copy(sh);shapeArm(a.arm,sh,el,wr,right);
   a.fingers.forEach((f,j)=>{const c=curl?curl[i*3+j]:0;f.j1.rotation.y=a.d*(.1+c*1.2);f.j2.rotation.y=a.d*(.15+c*1.3)})});
- if(m.evil&&(m.root.parent===scene||m.root.parent===mirror))monsterStep(m,hp,t);shadowStep(m,hp)}
+ if(m.evil&&(m.root.parent===scene||m.root.parent===mirror)){if(m.k!=6)monsterStep(m,hp,t);monsterAnim(m,t)}shadowStep(m,hp)}
 function drop(m){m.root.parent.remove(m.root);m.root.traverse(o=>o.userData.own&&o.geometry.dispose());for(const a of m.arms)a.arm.geometry.dispose()}
 
 // ---- mirror: a copy of each monkey in an alcove, flipped through the glass ----
 const mirror=new THREE.Group();mirror.scale.z=-1;mirror.position.z=156;scene.add(mirror);
 const glass=new THREE.Mesh(new THREE.PlaneGeometry(12,3),new THREE.MeshBasicMaterial({color:0x99bbd0,transparent:true,opacity:.09,depthWrite:false}));glass.position.set(36,-2.5,78);glass.rotation.y=Math.PI;scene.add(glass);mirror.visible=glass.visible=false;
 // [name, catches needed, ability, cooldown seconds]
-const MONSTERS=[['HOLLOW',0,'SCENT',15],['CRAWLER',20,'POUNCE',6],['BRUTE',40,'SLAM',12],['STALKER',60,'VANISH',20],['WRAITH',80,'BLINK',14],['WENDIGO',100,'ROAR',22]];
+const MONSTERS=[['HOLLOW',0,'SCENT',15],['CRAWLER',20,'POUNCE',6],['BRUTE',40,'SLAM',12],['STALKER',60,'VANISH',20],['WRAITH',80,'BLINK',14],['WENDIGO',100,'ROAR',22],['STATUE',60,'CHARGE',10],['SERPENT',150,'STRIKE',9],['LANTERN',200,'FLASH JUMP',14]];
 let kin=0;try{kin=+localStorage.getItem('echoape-kin')||0}catch(e){}if(!MONSTERS[kin])kin=0;
 // turn the basic Hollow body into one of the other monsters
-function morph(m,k){if(!k)return m;setTimeout(()=>smooth(m.root));const flat1=(c,o)=>new THREE.MeshBasicMaterial({color:c,...o});
- const skin=k==4?flat1(0x9fd8ff,{transparent:true,opacity:.5}):flesh([0,0x5c7a32,0x7a5a46,0x26222e,0,0xb8a88c][k]),eye=flat1([0,0x9dff20,0xffa000,0xffffff,0x30e0ff,0xff1000][k]),horn=mat(0xd8ceb0),claw=mat(0x2a1a10);
+// horror ape look: hollow eyes, gaping fanged mouth, ribs, blood, claws and a ragged legless waist
+function horrorLook(m,k){const H=m.head,B=m.body,void1=basic(0x050000),blood=mat(0x6a0808),bone=mat(0xd8cfb8),fur=mat([0x9a8f80,0x7a1a10,0x4a2a1a,0xb0a494,0x2a2a30,0x8a3018,0x77776f,0x33401c,0x1a1a22][k]);
+ const p=(geo,mm,par,x,y,z,a,b,c,rx=0)=>{const o=part(geo,mm,x,y,z,a,b,c,par);o.rotation.x=rx;return o};
+ for(const e of m.eyes){const q=e.position;p(low,void1,H,q.x*1.1,q.y,q.z+.012,.052,.06,.02);p(low,basic(0xff2010),H,q.x*1.1,q.y,q.z-.012,.009,.009,.009)}
+ p(low,void1,H,0,-.12,-.17,.07,k==3||k==5?.11:.06,.035);
+ for(let i=-2;i<=2;i++){p(spike,bone,H,i*.025,-.08,-.205,.008,.035,.008,3.1416);p(spike,bone,H,i*.022,-.16,-.2,.007,.028,.007)}
+ p(low,blood,H,.035,-.19,-.165,.02,.05,.012);p(low,blood,H,-.08,.09,-.13,.045,.03,.02);
+ p(low,blood,B,.05,-.36,-.2,.11,.15,.03);
+ for(let i=0;i<3;i++)for(const d of[-1,1])p(boxG,bone,B,d*.08,-.3-i*.07,-.23,.11,.018,.02).rotation.z=d*.25;
+ if(k!=7)for(let i=0;i<9;i++){const a=i*.698;p(spike,i%3?fur:blood,B,Math.sin(a)*.14,-.72-(i%3)*.04,Math.cos(a)*.11,.06,.22+(i%3)*.08,.06,3.1416)}
+ for(const a of m.arms)for(let i=-1;i<=1;i++)p(spike,blood,a.hand,i*.03,-.01,-.14,.012,.11,.012,-1.5708);
+ return m}
+function morph(m,k){return horrorLook(morph0(m,k),k)}
+function morph0(m,k){m.k=k;if(!k)return m;setTimeout(()=>smooth(m.root));const flat1=(c,o)=>new THREE.MeshBasicMaterial({color:c,...o});
+ const skin=k==4?flat1(0x9fd8ff,{transparent:true,opacity:.5}):flesh([0,0x5c7a32,0x7a5a46,0x26222e,0,0xb8a88c,0x8e8e88,0x2f5a2a,0x14141c][k]),eye=flat1([0,0x9dff20,0xffa000,0xffffff,0x30e0ff,0xff1000,0x111111,0xffe000,0xffd060][k]),horn=mat(0xd8ceb0),claw=mat(0x2a1a10);
  m.root.traverse(o=>{if(o.material==pale||o.material==rot)o.material=skin;else if(o.material==eyeGlow)o.material=eye});
  if(m.scythe)m.scythe.visible=k==4;
  const H2=m.head,B=m.body,thick=t=>{for(const a of m.arms)a.arm.userData.thin=t};
@@ -469,6 +482,12 @@ function morph(m,k){if(!k)return m;setTimeout(()=>smooth(m.root));const flat1=(c
  if(k==4){B.scale.set(1.1,1.2,1.1);thick(.55);const hood=mat(0x1a2638);
   part(spike,hood,0,.2,.07,.27,.44,.27,H2);part(low,hood,0,.01,.09,.22,.22,.17,H2);
   for(let i=0;i<9;i++){const a=i*.7;part(spike,skin,Math.cos(a)*.15,-.78-(i%3)*.07,Math.sin(a)*.12,.06,.5,.04,B).rotation.x=Math.PI}}
+ if(k==7){H2.scale.set(.95,.8,1.4);B.scale.set(.75,1.2,.75);const sc=flesh(0x2f5a2a);
+  for(let i=0;i<11;i++){const r=.17*(1-i/13);part(low,sc,Math.sin(i*.9)*.12,-.6-i*.085,i*.045,r,r,r,B)}}
+ if(k==8){H2.scale.set(1.25,1.25,1.25);B.scale.set(.6,.8,.6);const glow=basic(0xffc040);part(low,glow,0,-.35,-.2,.14,.18,.14,B);
+  for(let i=0;i<6;i++){const a=i*1.047;part(spike,mat(0x14141c),Math.sin(a)*.18,-.75,Math.cos(a)*.18,.07,.6,.07,B).rotation.x=3.1416}}
+ if(k==6){H2.scale.set(1.1,1.2,1.1);B.scale.set(1.3,1.15,1.2);thick(1.4);const stone=mat(0x77776f);
+  part(boxG,stone,0,.19,0,.34,.08,.32,H2);both(d=>{part(boxG,stone,d*.27,-.22,.02,.2,.15,.22,B)})}
  if(k==5){H2.scale.setScalar(1.25);B.scale.set(1.35,1.3,1.25);thick(1.1);const fur=mat(0x2e241c),bone2=mat(0xe8e0c8);
   part(low,bone2,0,-.07,-.2,.1,.09,.17,H2);
   both(d=>{part(stick,horn,d*.17,.33,0,.028,.42,.028,H2).rotation.z=-d*.55;for(let i=0;i<3;i++)part(stick,horn,d*(.24+i*.08),.34+i*.1,0,.016,.2,.016,H2).rotation.z=d*.35;part(low,eye,d*.075,.035,-.2,.035,.035,.02,H2)});
@@ -743,8 +762,8 @@ button('START HUNT',36,-2.7,129.15,0,()=>startHunt(),'#164').scale.setScalar(3.5
 button('LEAVE',36,-3.5,129.15,0,()=>go(36,Y,73),'#444').scale.setScalar(2);
 if(0)for(const x of[27,45]){const h=hollow(scene),q=new THREE.Quaternion().setFromAxisAngle(UP,Math.PI);pose(h,v(x,-1.9,130.5),q,[v(x+.5,-3,130.9),v(x-.5,-3,130.9)],1);halo(0xff2010,x,-2.5,129.2,3,3)}
 for(const o of scene.children.slice(m0))o.position.z+=FAR;for(const c of solids.slice(n0)){c[2]+=FAR;c[3]+=FAR}
-MONSTERS.forEach(([n,need,ab],i)=>{const x=[25.5,28,30.5,41.5,44,46.5][i],z=130.3+FAR,g=new THREE.Group();g.position.set(x,Y+.5,z);scene.add(g);
- P(brim,dark,x,Y+.25,z,.85,.5,.85);P(brim,basic([0xff3030,0x9dff20,0xffa000,0xeeeeee,0x30e0ff,0xff1000][i]),x,Y+.52,z,.75,.03,.75);
+MONSTERS.forEach(([n,need,ab],i)=>{const x=[25.5,28,30.5,41.5,44,46.5,49,23,51.5][i],z=130.3+FAR,g=new THREE.Group();g.position.set(x,Y+.5,z);scene.add(g);
+ P(brim,dark,x,Y+.25,z,.85,.5,.85);P(brim,basic([0xff3030,0x9dff20,0xffa000,0xeeeeee,0x30e0ff,0xff1000,0xb0b0a8,0x30c040,0xffc040][i]),x,Y+.52,z,.75,.03,.75);
  const h=morph(hollow(g),i),q=new THREE.Quaternion().setFromAxisAngle(UP,Math.PI);pose(h,v(0,1.35,0),q,[v(.42,.35,.25),v(-.42,.35,.25)],1);
  sign([n,'Ability: '+ab,need+' catches'],1.9,.75,x,-1.25,129.14+FAR,0,'#fff','#200808');
  const b=button('CHOOSE',x,Y+.3,z+.9,0,()=>{if(best<need)return say(`${n} unlocks at ${need} catches. You have ${best}`,4);kin=i;try{localStorage.setItem('echoape-kin',i)}catch(e){}showHunt();say(`You are now the ${n}. Ability: ${ab}`,4)},'#640');b.scale.setScalar(2);block(x,z,.85,1)});
@@ -1038,7 +1057,7 @@ const centre=c=>v((c[0]+.5)*S,floorY((c[1]+.5)*S,c[1])+1,(c[1]+.5)*S);
 // can a Hollow's hands or body reach this head?
 const touches=(pts,head)=>pts.some((p,i)=>Math.hypot(p.x-head.x,p.z-head.z)<(i?.6:.9)&&p.y-head.y<.7&&head.y-p.y<1.1);
 const myPoints=()=>[H,...hands.filter(h=>renderer.xr.isPresenting&&h.pos).map(h=>h.pos),...(me.evil&&me.scythe?.visible?[blade(me)]:[])];
-function caughtOne(who){best++;hunt.got++;save();const won=MONSTERS.find(m=>m[1]==best);say(won?`NEW MONSTER UNLOCKED: ${won[0]}!`:`You caught ${who}!  Total: ${best}`,won?5:3);if(ac){tone(420,90,ac.currentTime,.8,.4,ac.destination,'sawtooth')}}
+function caughtOne(who){best++;hunt.got++;save();const won=MONSTERS.filter(m=>m[1]==best).map(m=>m[0]).join(' and ');say(won?`NEW MONSTER UNLOCKED: ${won}!`:`You caught ${who}!  Total: ${best}`,won?5:3);if(ac){tone(420,90,ac.currentTime,.8,.4,ac.destination,'sawtooth')}}
 // practice monkeys, for when nobody else is exploring
 function runBots(dt,t,wanted){
  const count=wanted?hunt.on?HUNTS[hunt.mode][1]:4:0,place=()=>centre(hunt.on?huntSpot():spot());
@@ -1063,6 +1082,10 @@ const abBtn=document.createElement('button');abBtn.style.cssText='display:none;p
 const catchBot=b=>{b.out=8;b.ice=0;spill(b.p);burst(b.p,12);caughtOne('a monkey')};
 // step toward a point without going through walls
 function lunge(dx,dz,dist){let x=H.x,z=H.z;const y=floorY(z,Math.floor(z/S));for(let i=0;i<dist*4;i++){const ny=floorY(z+dz*.25,Math.floor((z+dz*.25)/S));if(!can(x+dx*.25,z+dz*.25,ny,ny))break;x+=dx*.25;z+=dz*.25}go(x,floorY(z,Math.floor(z/S)),z);H.copy(headPos())}
+// the Statue cannot move while another player is looking at it
+let stone=false;
+function statueSeen(){if(mode!='monster'||kin!=6)return false;const me2=headPos();return Object.values(others).some(o=>{if(o.state==1)return false;const p=o.d.p,eye=v(p[0],p[1],p[2]),to=me2.clone().sub(eye);if(to.length()>20)return false;
+ return v(0,0,-1).applyQuaternion(new THREE.Quaternion(p[3],p[4],p[5],p[6])).dot(to.normalize())>.85&&seen(eye.x,eye.y,eye.z,me2)})}
 function usePower(){if(mode!='monster'||cool>0)return;const[,,ab,cd]=MONSTERS[kin];cool=cd*(bag.charge?.5:1);
  const live=bots.filter(b=>!(b.out>0)),near=live.slice().sort((a,b)=>flatDist(a.p,H)-flatDist(b.p,H))[0],f=F.clone().setY(0).normalize();
  if(ac)tone(kin==5?130:300,kin==5?40:700,ac.currentTime,kin==5?1.5:.4,.5,ac.destination,'sawtooth');
@@ -1071,6 +1094,9 @@ function usePower(){if(mode!='monster'||cool>0)return;const[,,ab,cd]=MONSTERS[ki
  if(kin==2){let n=0;for(const b of live)if(flatDist(b.p,H)<4.5){catchBot(b);n++}for(const id in others){const o=others[id];if(o.state>=2&&flatDist(v(...o.d.p.slice(0,3)),H)<4.5){caughtOne(who(o));n++}}burst(H.clone().setY(H.y-.9),40,mat(0x8a7a66));say(n?`SLAM! Caught ${n}`:'SLAM! Nobody close enough',2)}
  if(kin==3){vanish=8;me.root.visible=false;say('VANISH: monkeys cannot see you',3)}
  if(kin==4){if(!near){cool=1;return say('Nobody to blink to',2)}const d=near.p.clone().sub(H).setY(0).normalize();let x=near.p.x-d.x*1.3,z=near.p.z-d.z*1.3;if(!can(x,z,floorY(z,Math.floor(z/S)))){x=near.p.x;z=near.p.z}go(x,floorY(z,Math.floor(z/S)),z);H.copy(headPos());say('BLINK!',1)}
+ if(kin==7){lunge(f.x,f.z,10);say('STRIKE!',1)}
+ if(kin==8){lunge(f.x,f.z,7);JP.v=4.5;JP.y=Math.max(JP.y,.001);say('FLASH JUMP!',1)}
+ if(kin==6){if(statueSeen())return;lunge(f.x,f.z,9);say('CHARGE!',1)}
  if(kin==5){for(const b of live)b.ice=6;say('ROAR! The monkeys are frozen',3)}}
 function powerStep(dt){if(mode!='monster'){cool=vanish=scent=0}else{cool=Math.max(0,cool-dt);if(keys.KeyE)usePower()}
  if(vanish>0){vanish-=dt;if(vanish<=0){vanish=0;me.root.visible=true}}
@@ -1353,6 +1379,43 @@ function useItem(){if(!myRole||!MD.item)return;const h=headPos(),f=v(0,0,-1).app
 const ui=(t,css,fn)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='display:none;position:fixed;right:12px;padding:12px 18px;z-index:5;'+css;b.onclick=()=>{fn();b.blur()};document.body.appendChild(b);return b};
 const modBtn=ui('MOD','top:calc(60px + env(safe-area-inset-top))',()=>showPanel(!MD.open)),useBtn=ui('USE','bottom:calc(24px + env(safe-area-inset-bottom))',useItem);
 addEventListener('keydown',e=>{if(e.code=='KeyM')showPanel(!MD.open);if(e.code=='KeyF')useItem()});
+// grapple: unlocked at 100 catches
+const GR={to:null,t:0,was:false};
+const rope=new THREE.Line(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(6),3)),new THREE.LineBasicMaterial({color:0xd8c090}));rope.visible=false;rope.frustumCulled=false;scene.add(rope);
+function grapple(){if(best<100)return say(`Grapple unlocks at 100 catches. You have ${best}`,4);if(stone||mode=='spectate'||GR.t>0)return;
+ const p=headPos(),f=v(0,0,-1).applyQuaternion(headQuat()).multiplyScalar(.25);
+ for(let i=0;i<80;i++){p.add(f);const cx=Math.floor(p.x/S),cz=Math.floor(p.z/S);
+  if(!open(cx,cz)||p.y<floorY(p.z,cz)||solids.some(c=>c[4]!==undefined&&p.x>c[0]&&p.x<c[1]&&p.y>c[4]&&p.y<c[5]&&p.z>c[2]&&p.z<c[3])){GR.to=p.sub(f);GR.t=1.5;if(ac)tone(300,900,ac.currentTime,.2,.3,ac.destination,'square');return}}
+ say('Nothing to grab')}
+const grBtn=ui('GRAPPLE','bottom:calc(84px + env(safe-area-inset-bottom))',grapple);
+addEventListener('keydown',e=>{if(e.code=='KeyG')grapple()});
+function grappleStep(dt,s){grBtn.style.display=best>=100&&playing&&!s?'block':'none';
+ let p=false;if(s)for(const src of s.inputSources)if(src.handedness=='left')p=!!src.gamepad?.buttons[0]?.pressed;if(p&&!GR.was)grapple();GR.was=p;
+ rope.visible=GR.t>0;if(GR.t<=0)return;GR.t-=dt;const h=headPos(),d=GR.to.clone().sub(h),l=d.length();if(l<1||stone){GR.t=0;return}d.divideScalar(l);
+ if(s)vel.copy(d).multiplyScalar(7);else{const k=10*dt,nx=h.x+d.x*k,nz=h.z+d.z*k,y=floorY(h.z,Math.floor(h.z/S));
+  if(can(nx,nz,y,y)){rig.position.x+=nx-h.x;rig.position.z+=nz-h.z}else GR.t=0;rig.position.y=Math.max(y,rig.position.y+d.y*k)}
+ const a=rope.geometry.attributes.position;a.setXYZ(0,h.x,h.y-.25,h.z);a.setXYZ(1,GR.to.x,GR.to.y,GR.to.z);a.needsUpdate=true}
+// per monster: jump speed, gravity, forward boost, extra mid-air jumps, sound (from, to, seconds, wave)
+const STYLE=[[3.6,.6,1,0,180,90,.6,'sine'],[2.8,1,1.9,0,900,300,.15,'square'],[3,1.6,.8,0,90,35,.7,'sawtooth'],[3.8,1,1.2,1,500,1200,.25,'triangle'],
+ [3,.3,1.1,0,700,350,1.2,'sine'],[5.4,1,1,0,260,600,.9,'sawtooth'],[2.4,1.8,.7,0,60,40,.3,'square'],[2.6,1,1.7,0,3000,1200,.5,'sawtooth'],[3.4,.45,1.1,1,880,1320,.5,'sine']];
+const JP={y:0,v:0,n:0},style=()=>mode=='monster'?STYLE[kin]:null;
+const cry=(k,vol)=>{if(!ac||muted)return;const c=STYLE[k];tone(c[4],c[5],ac.currentTime,c[6],vol,ac.destination,c[7])};
+function jump(){const c=style();if(!c||stone||MD.fly||!playing||renderer.xr.isPresenting)return;if(JP.y>0&&JP.n>=c[3])return;JP.n=JP.y>0?JP.n+1:0;JP.v=c[0];JP.y=Math.max(JP.y,.001);cry(kin,.4)}
+const jumpBtn=ui('JUMP','bottom:calc(144px + env(safe-area-inset-bottom))',jump);
+addEventListener('keydown',e=>{if(e.code=='Space'&&!e.repeat)jump()});
+function jumpStep(dt,s){const c=style();jumpBtn.style.display=c&&playing&&!s?'block':'none';if(!c||s){JP.y=JP.v=0;return}
+ if(JP.y<=0||stone)return;JP.v-=GRAVITY*c[1]*dt;JP.y+=JP.v*dt;const ceil=1.2;if(JP.y>ceil){JP.y=ceil;JP.v=Math.min(0,JP.v)}
+ if(JP.y<=0){JP.y=JP.v=0;if(kin==2||kin==6)cry(kin,.6)}}
+function monsterAnim(m,t){const k=m.k||0,id=m.root.id,H3=m.head,B=m.body;
+ if(k==0){H3.rotateZ(Math.sin(t*1.2+id)*.18)}
+ if(k==1){B.rotateZ(Math.sin(t*11+id)*.12);H3.rotateY(Math.sin(t*7)*.3)}
+ if(k==2){B.rotateZ(Math.sin(t*2.2+id)*.13);B.position.y+=Math.abs(Math.sin(t*2.2+id))*.07}
+ if(k==3){B.rotateX(-.25);H3.rotateZ(Math.sin(t*.9+id)>.5?.45:0)}
+ if(k==4){const y=Math.sin(t*1.5+id)*.12;B.position.y+=y;H3.position.y+=y}
+ if(k==5){H3.rotateX(Math.max(0,Math.sin(t*.8+id))**8*.8)}
+ if(k==7){B.rotateY(Math.sin(t*4+id)*.35);H3.rotateY(Math.sin(t*2)*.25)}
+ if(k==8){const y=Math.sin(t*2.4+id)*.09;B.position.y+=y;H3.position.y+=y;B.rotateY(t%6.283)}
+ if(t>(m.next||0)){if(m.next&&k!=6){const d=H3.getWorldPosition(v(0,0,0)).distanceTo(headPos());if(d<14)cry(k,.25*(1-d/14))}m.next=t+5+Math.random()*6}}
 function modStep(dt,s){for(const o of staffBtns)o.visible=!!myRole;modBtn.style.display=myRole&&playing&&!s?'block':'none';useBtn.style.display=MD.item&&playing&&!s?'block':'none';
  let sx=0,sz=0;if(s)for(const src of s.inputSources){const g=src.gamepad;if(!g)continue;const L=src.handedness=='left',p=!!g.buttons[L?3:0]?.pressed,i=L?0:1;
   if(L){sx=g.axes[2]||0;sz=g.axes[3]||0}if(p&&!MD.was[i])L?showPanel(!MD.open):useItem();MD.was[i]=p}
@@ -1376,10 +1439,12 @@ renderer.setAnimationLoop((time,frame)=>{if(!loadScreen)makeLoading();xrFrame=fr
  H.copy(headPos());F.set(0,0,-1).applyQuaternion(headQuat());
  if(Math.abs(turn)>.7&&!turned){const a=-Math.sign(turn)*turnDeg*Math.PI/180,o=rig.position.clone().sub(H).applyAxisAngle(v(0,1,0),a);rig.position.x=H.x+o.x;rig.position.z=H.z+o.z;rig.rotation.y+=a;turned=true;vel.applyAxisAngle(v(0,1,0),a);hist=[];for(const h of hands){h.pos=null;h.touching=false}}else if(Math.abs(turn)<.3)turned=false;
  if(!myRole&&MD.fly)fly(false);modStep(dt,s);
- if(s&&mode!='spectate'&&!MD.fly)gorilla(dt);const len=s||MD.fly||mode=='spectate'||(lost[0]&&lost[1])?0:Math.hypot(ix,iz);if(len>.1){const k=(keys.ShiftLeft||keys.ShiftRight?3.4:2.2)*(bag.boots?1.3:1)*(MD.fast&&myRole?2:1)*dt/Math.max(1,len),yaw=Math.atan2(-F.x,-F.z),c=Math.cos(yaw),n=Math.sin(yaw),dx=(ix*c+iz*n)*k,dz=(iz*c-ix*n)*k;
-  const y=rig.position.y;let px=H.x,pz=H.z;if(can(px+dx,pz,up?-4:y,y))px+=dx;if(can(px,pz+dz,up?-4:y,y))pz+=dz;rig.position.x+=px-H.x;rig.position.z+=pz-H.z;H.x=px;H.z=pz;
+ const was=stone;stone=statueSeen();if(stone){ix=iz=0;vel.set(0,0,0);if(!was)say('Someone is looking: you are stone!',2)}
+ grappleStep(dt,s);jumpStep(dt,s);
+ if(s&&mode!='spectate'&&!MD.fly&&!stone)gorilla(dt);const len=stone||s||MD.fly||mode=='spectate'||(lost[0]&&lost[1])?0:Math.hypot(ix,iz);if(len>.1){const k=(keys.ShiftLeft||keys.ShiftRight?3.4:2.2)*(bag.boots?1.3:1)*(MD.fast&&myRole?2:1)*(JP.y>0?style()?.[2]??1:1)*dt/Math.max(1,len),yaw=Math.atan2(-F.x,-F.z),c=Math.cos(yaw),n=Math.sin(yaw),dx=(ix*c+iz*n)*k,dz=(iz*c-ix*n)*k;
+  const y=rig.position.y-JP.y;let px=H.x,pz=H.z;if(can(px+dx,pz,up?-4:y,y))px+=dx;if(can(px,pz+dz,up?-4:y,y))pz+=dz;rig.position.x+=px-H.x;rig.position.z+=pz-H.z;H.x=px;H.z=pz;
   step+=Math.hypot(dx,dz);if(step>.8&&ac){step=0;tone(110,50,ac.currentTime,.12,.18,ac.destination,'triangle')}}
- const cx=Math.floor(H.x/S),cz=Math.floor(H.z/S);if(!s&&!MD.fly&&mode!='spectate'&&open(cx,cz))rig.position.y=up?-1.8:floorY(H.z,cz);
+ const cx=Math.floor(H.x/S),cz=Math.floor(H.z/S);if(!s&&!MD.fly&&GR.t<=0&&mode!='spectate'&&open(cx,cz))rig.position.y=(up?-1.8:floorY(H.z,cz))+JP.y;
  if(at(cx,cz)=='x'&&!found.has(cx+','+cz)){found.add(cx+','+cz);say(`Hidden passage ${found.size} of 3`,4)}
  if((msgT-=dt)<0)msg.textContent='';
  playing=menu.style.display=='none';if(playing){portals();infect(dt,time/1000);boards(dt,time/1000);bunker(dt);game(dt,time/1000);monster(dt,time/1000);dread(dt)}modeAnims(dt,time/1000);atmosphere(dt,time/1000);computer(dt);goreStep(dt);scareStep(dt,time/1000);social(dt);headsetText();
