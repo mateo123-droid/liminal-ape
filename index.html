@@ -73,6 +73,7 @@ T.wallL=bamboo('#17120a','#77602c',8);T.jwall=bamboo('#06120a','#1f4526',11);T.j
 const plate=(base,line,n,extra)=>tex(base,g=>{grid(n,line,4)(g);g.fillStyle=line;for(let x=14;x<256;x+=256/n)for(let y=14;y<256;y+=256/n){g.fillRect(x,y,5,5);g.fillRect(x+256/n-32,y,5,5)}extra&&extra(g)});
 T.wallL=plate('#7d8a90','#3b454b',2,g=>{g.fillStyle='#d9a512';g.fillRect(0,196,256,22);g.fillStyle='#16181a';for(let x=0;x<256;x+=32){g.beginPath();g.moveTo(x,218);g.lineTo(x+16,218);g.lineTo(x+32,196);g.lineTo(x+16,196);g.fill()}});
 T.floorL=plate('#4b5156','#25292c',4);T.ceilL=plate('#2b3136','#14171a',3);T.jfloor=T.floorL;T.night=T.ceilL;T.jwall=T.wallL;T.rock=plate('#596166','#2c3235',2);
+T.floorL=speck(105,45);
 const zone=(x,z,i)=>({j:['jfloor','night','jwall'],v:['rock','rock','rock'],k:['rock','rock','rock']})[at(x,z)]?.[i];
 const lamps=[];
 for(let z=0;z<MAP.length;z++)for(let x=0;x<24;x++){const k=kind(x,z);if(k=='#')continue;
@@ -136,7 +137,7 @@ for(let i=0;i<7;i++)prop('black',21,0,63+i*1.8,.6,.55,.6,1);
 prop('wood',27,0,76.5,2,.7,.8,1);prop('black',27,.7,76.8,1.5,.9,.1);
 for(const x of[29.9,42.1])prop('black',x,0,77.9,.2,3,.2);prop('black',36,3,77.9,12.4,.2,.2);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.05,60),rig=new THREE.Group();
-rig.add(camera);scene.add(rig);camera.position.y=1.6;camera.rotation.order='YXZ';rig.position.set(36,-4,73.5);
+rig.add(camera);scene.add(rig);camera.position.y=1.6;camera.rotation.order='YXZ';rig.position.set(36,-1.8,75.5);
 const U={head:{value:v(0,0,0)},dir:{value:v(0,0,-1)},fl:{value:1}};
 for(const k in buckets){const B=buckets[k],g=new THREE.BufferGeometry();
  [['position',B.p,3],['uv',B.u,2],['l',B.l,2]].forEach(([n,a,s])=>g.setAttribute(n,new THREE.Float32BufferAttribute(a,s)));
@@ -177,8 +178,8 @@ if(navigator.xr)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{if(!ok
 vr.onclick=async()=>{sound();try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});await renderer.xr.setSession(s);menu.style.display='none';camera.rotation.set(0,0,0);
  s.addEventListener('end',()=>{menu.style.display='flex';camera.position.set(0,1.6,0)})}catch(e){vr.textContent='VR could not start in this window'}};
 
-function can(x,z,y){for(const[dx,dz]of[[.3,.3],[-.3,.3],[.3,-.3],[-.3,-.3]]){const cx=Math.floor((x+dx)/S),cz=Math.floor((z+dz)/S);if(!open(cx,cz)||'pr'.includes(at(cx,cz))||Math.abs(floorY(z+dz,cz)-y)>.6)return false}
- return!solids.some(s=>x>s[0]-.25&&x<s[1]+.25&&z>s[2]-.25&&z<s[3]+.25)}
+function can(x,z,y,h=y){for(const[dx,dz]of[[.3,.3],[-.3,.3],[.3,-.3],[-.3,-.3]]){const cx=Math.floor((x+dx)/S),cz=Math.floor((z+dz)/S);if(!open(cx,cz)||'pr'.includes(at(cx,cz))||Math.abs(floorY(z+dz,cz)-y)>.6)return false}
+ return!solids.some(s=>(s[4]===undefined||s[4]<h+1&&s[5]>h+.1)&&x>s[0]-.25&&x<s[1]+.25&&z>s[2]-.25&&z<s[3]+.25)}
 const clock=new THREE.Clock(),H=v(0,0,0),F=v(0,0,0),found=new Set();let clicked=false,turned=false,step=0,fl=1,msgT=0;
 const hands=[0,1].map(i=>{const g=renderer.xr.getControllerGrip(i);g.add(new THREE.Mesh(new THREE.SphereGeometry(.07,12,8),new THREE.MeshBasicMaterial({color:0x2a2420})));rig.add(g);const ctrl=renderer.xr.getController(i);rig.add(ctrl);return{ctrl,curl:[0,0,0],g,pos:null,anchor:null,normal:v(0,0,0),touching:false}});
 let xrFrame=null;
@@ -249,10 +250,10 @@ const mat=c=>new THREE.MeshLambertMaterial({color:c});
 function part(g,m,x,y,z,sx,sy,sz,par){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);par.add(o);return o}
 const ball=new THREE.SphereGeometry(1,14,10),stick=new THREE.CylinderGeometry(1,.7,1,8),spike=new THREE.ConeGeometry(1,1,6);
 
-const LOBBY=[36,-4,73.5];
+const LOBBY=[36,-1.8,75.5];
 let mode='lobby',alive=0,best=0,started=false,room=1,turnDeg=30,muted=false,playing=false;
 function go(x,y,z){const h=headPos();rig.position.x+=x-h.x;rig.position.z+=z-h.z;rig.position.y=y-heightOffset;settle()}
-function toLobby(){const was=mode;mode='lobby';alive=0;go(...LOBBY);if(was=='monster')dress()}
+function toLobby(){const was=mode;mode='lobby';alive=0;resetSpawn();go(...LOBBY);if(was=='monster')dress()}
 function path(a,b){const q=[b],from={[b]:b};for(let i=0;i<q.length;i++){const[x,z]=q[i];if(x==a[0]&&z==a[1])return from[a];
  for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=[x+dx,z+dz];if(!from[n]&&'#px'.indexOf(at(...n))<0){from[n]=q[i];q.push(n)}}}return null}
 const cell=p=>[Math.floor(p.x/S),Math.floor(p.z/S)],safe=p=>'px'.includes(at(...cell(p)));
@@ -470,6 +471,11 @@ for(const z of[77.75]){P(stick,steel2,36,-.1,z,.11,36,.11).rotation.z=1.571;P(st
 for(const x of[28,36,44])for(const z of[66.5,71.5]){P(boxG,lit,x,.44,z,2.2,.05,.7);halo(0xcfe8ff,x,.4,z,3.4,1.8,1.571,0,.5)}
 for(const x of[34,38])for(let i=0;i<5;i++)P(boxG,black,x,-2+i*.14,60.07,1.1,.05,.04);
 for(const[t,x,z,ry]of[['SECTOR A: CONTAINMENT',18.06,73.5,1.571],['SECTOR B: SPECIMENS',53.94,70.5,-1.571],['TEST CHAMBERS',21,77.9,3.142]])sign([t],2.8,.4,x,-1.05,z,ry,'#16181a','#d9a512');
+// bunker: vending machines, cabinets, ducts
+const blue=mat(0x1f5fbf),cab=mat(0x5d666c);
+for(const[x,z]of[[22,60.6],[49,60.6]]){P(boxG,blue,x,Y+1,z,1.3,2,.8);P(boxG,basic(0x9fe8ff),x-.15,Y+1.25,z+.41,.8,1,.02);block(x,z,.6,2)}
+for(const x of[51,52.2,53.4]){P(boxG,cab,x,Y+1,77.5,1.1,2,.6);P(boxG,black,x+.35,Y+1,77.19,.05,.4,.03);block(x,77.5,.45,2)}
+for(const x of[21,51])P(boxG,cab,x,.15,69,.9,.6,18);
 // ---- slaughter dressing ----
 const flames=[];
 {let n=1234;const rnd=()=>(n=n*16807%2147483647)/2147483647;
@@ -516,6 +522,34 @@ for(const o of scene.children.slice(mark)){if(!o.isMesh||o.set||keep.has(o))cont
 for(const list of Object.values(groups)){const data={position:[],normal:[],uv:[]};for(const o of list){o.updateMatrix();const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrix);for(const a in data){const q=g.attributes[a].array;for(let i=0;i<q.length;i++)data[a].push(q[i])}g.dispose();scene.remove(o)}
  const g=new THREE.BufferGeometry();for(const a in data)g.setAttribute(a,new THREE.Float32BufferAttribute(data[a],a=='uv'?2:3));scene.add(new THREE.Mesh(g,list[0].material))}}
 
+// ---- upper spawn, glass, blast doors, computer, quests ----
+const UPY=Y+2.2,steel3=mat(0x59646b);let up=true;
+const slab=(x0,x1,z0,z1,y0,y1,m)=>{const o=P(boxG,m,(x0+x1)/2,(y0+y1)/2,(z0+z1)/2,x1-x0,y1-y0,z1-z0),c=[x0,x1,z0,z1,y0,y1];solids.push(c);return{o,c}};
+slab(30,42,72.9,78,UPY-.2,UPY,steel3);for(const x of[30,41.8])slab(x,x+.2,72.9,78,UPY,.5,steel3);
+const glassW=slab(30.2,41.8,72.9,73,UPY,.5,basic(0x9fe8ff,{transparent:true,opacity:.22,depthWrite:false}));
+const breakSign=sign(['SMASH THE GLASS TO DROP IN'],4,.4,36,-1.95,72.85,3.142,'#9fe8ff');
+let day=new Date().toDateString(),q={day,glass:0,door:0,room:0,claimed:0,xp:0};
+try{const o=JSON.parse(localStorage.getItem('echoape-q'));if(o)q=o.day==day?o:{...q,xp:o.xp|0}}catch(e){}
+const quests=sign(['QUESTS'],3,1.8,39.5,-2.3,60.12,0,'#8affc8');
+const showQ=()=>{const t=k=>q[k]?'[done] ':'[ ] ';quests.set(['DAILY QUESTS',t('glass')+'Smash the glass',t('door')+'Open a blast door',t('room')+'Use a room code',`Level ${1+(q.xp/3|0)}`]);try{localStorage.setItem('echoape-q',JSON.stringify(q))}catch(e){}};
+const done=k=>{q[k]=1;showQ()};
+button('Claim',39.5,-3.45,60.14,0,()=>{const n=q.glass+q.door+q.room;q.xp+=n-q.claimed;q.claimed=n;showQ()},'#164');showQ();
+function smash(){if(!glassW.o.visible)return;glassW.o.visible=breakSign.visible=false;solids.splice(solids.indexOf(glassW.c),1);burst(H.clone().setZ(73),50,glassW.o.material);done('glass');if(ac)for(const f of[2400,1700,3100])tone(f,300,ac.currentTime,.35,.25,ac.destination,'square')}
+glassW.o.fn=smash;buttons.push(glassW.o);
+function resetSpawn(){up=true;if(!glassW.o.visible){glassW.o.visible=breakSign.visible=true;solids.push(glassW.c)}}
+const doors=[[18,73.5,18.35,71.6,1.571],[54,70.5,53.65,68.6,-1.571]].map(([x,z,bx,bz,ry])=>{const d=slab(x-.15,x+.15,z-1.5,z+1.5,Y,.5,mat(0x8a6a12));d.open=false;
+ button('OPEN',bx,Y+1,bz,ry,()=>{d.open=!d.open;d.open?solids.splice(solids.indexOf(d.c),1):solids.push(d.c);if(d.open)done('door');if(ac)tone(70,45,ac.currentTime,1.2,.5,ac.destination,'sawtooth')},'#0a7a2a');return d});
+// room code keypad beside the terminal
+let code='';const codeSign=sign(['ROOM CODE: ----'],1.6,.3,25.24,-2.1,76,3.142,'#6f6','#021');
+const key=(t,i,j,fn)=>button(t,25.7-i*.46,-2.5-j*.25,76,3.142,fn);
+for(let n=0;n<10;n++)key(''+n,n%3,n/3|0,()=>{code=(code+n).slice(-6);codeSign.set(['ROOM CODE: '+code])});
+key('JOIN',1,3,()=>{if(code){join(code);done('room')}});key('PUBLIC',2,3,()=>{join(1+(Math.random()*4|0));code='';codeSign.set(['PUBLIC ROOM'])});
+// free gear machines
+for(const x of[22,49])button('FREE GEAR',x,Y+.75,61.05,0,()=>{look.h=Math.random()*HATS.length|0;look.g=Math.random()*SPECS.length|0;dress()},'#1f5fbf');
+function bunker(dt){for(const d of doors)d.o.position.y+=((d.open?3.7:-1.75)-d.o.position.y)*Math.min(1,dt*3);
+ if(!(H.x>30&&H.x<42&&H.z>72.9))up=false;
+ if(up&&[H,...hands.filter(h=>h.pos).map(h=>h.pos)].some(p=>p.z<73.6&&p.y>UPY))smash()}
+
 // ---- horror dressing ----
 const gore=[];
 {let n=99;const rnd=()=>(n=n*16807%2147483647)/2147483647,pick=a=>a[rnd()*a.length|0];
@@ -561,7 +595,7 @@ const lost=[0,0],hunters=[],limbs=[],bits=[];let helpless=0,hurt=0,safeT=0;
 const sideOf=h=>h.src?.handedness=='right'?1:0;
 const bloodM=new THREE.MeshBasicMaterial({color:0x8c0505}),drop3=new THREE.SphereGeometry(1,6,4);
 const flash=new THREE.Mesh(new THREE.SphereGeometry(.3,12,8),new THREE.MeshBasicMaterial({color:0x900000,side:THREE.BackSide,transparent:true,opacity:0,depthTest:false}));flash.renderOrder=8;scene.add(flash);
-function burst(p,n){for(let i=0;i<n;i++){const o=new THREE.Mesh(drop3,bloodM);o.position.copy(p);o.scale.setScalar(.015+Math.random()*.04);scene.add(o);bits.push({o,v:new THREE.Vector3(Math.random()*3-1.5,Math.random()*3,Math.random()*3-1.5),t:3})}
+function burst(p,n,m=bloodM){for(let i=0;i<n;i++){const o=new THREE.Mesh(drop3,m);o.position.copy(p);o.scale.setScalar(.015+Math.random()*.04);scene.add(o);bits.push({o,v:new THREE.Vector3(Math.random()*3-1.5,Math.random()*3,Math.random()*3-1.5),t:3})}
  while(bits.length>90)scene.remove(bits.shift().o)}
 function sever(i,from){lost[i]=1;const o=new THREE.Group(),fur=new THREE.MeshLambertMaterial({color:COLORS[look.c]});
  part(cyl,fur,0,0,0,.055,.4,.055,o);part(low,fur,0,-.25,0,.07,.08,.06,o);part(low,bloodM,0,.2,0,.065,.04,.065,o);part(cyl,white,0,.24,0,.018,.08,.018,o);
@@ -602,7 +636,7 @@ function forget(id){const o=others[id];if(o){drop(o.m);drop(o.mm);o.root.parent.
 function join(n){room=n;const old=peer;peer=null;old?.destroy();Object.keys(others).forEach(forget);conns=[];isHost=true;
  if(!window.Peer){status='offline (solo)';return}
  const key='echoape-lobby-v2-'+n;status='connecting';let p=peer=new Peer(key);
- p.on('open',()=>{if(p!=peer)return;status='hosting';p.on('connection',c=>{if(conns.length>=5){c.on('open',()=>c.close());return}
+ p.on('open',()=>{if(p!=peer)return;status='hosting';p.on('connection',c=>{if(conns.length>=19){c.on('open',()=>c.close());return}
    c.on('open',()=>conns.push(c));c.on('data',d=>{if(receive(d,c.peer))for(const o of conns)if(o!=c&&o.open)o.send({...d,id:c.peer})});c.on('close',()=>{conns=conns.filter(o=>o!=c);forget(c.peer)})})});
  p.on('error',e=>{if(p!=peer)return;if(e.type!='unavailable-id'){status='offline (solo)';return}
    p=peer=new Peer();isHost=false;p.on('open',()=>{const c=p.connect(key);c.on('open',()=>{conns=[c];status='joined';tries=0});c.on('data',d=>receive(d,d.id||'host'));
@@ -633,7 +667,7 @@ function social(dt){const t=performance.now()/1000,hp=headPos(),hq=headQuat(),xr
  if((sent+=dt)>.066&&conns.length){sent=0;const r=x=>Math.round(x*1000)/1000,pack={x:lost[0]+2*lost[1],p:[...hp.toArray(),...hq.toArray()].map(r),q:rot.flatMap(o=>(o||yq).toArray()).map(r),f:curl.map(r),l:hs[0].toArray().map(r),r:hs[1].toArray().map(r),k:[look.c,look.h,look.g,look.n,best,mode=='monster'?1:mode=='explore'?2:mode=='infect'?3:0]};
   for(const c of conns)if(c.open)c.send(pack)}
  if((boardT+=dt)>1){boardT=0;const list=[[nameOf(look.n)+' (you)',best],...Object.values(others).map(o=>[nameOf(o.n),o.best])].sort((a,b)=>b[1]-a[1]).slice(0,5);
-  board.set(['TOP HOLLOWS (catches)',...list.map(([n,b],i)=>`${i+1}. ${n}  ${b}`)]);who.set(['APES IN THIS ROOM',nameOf(look.n),...Object.values(others).map(o=>nameOf(o.n))]);term.set([nameOf(look.n),`Room ${room}: ${status}`,`Players: ${1+Object.keys(others).length}/6`,`Turn: ${turnDeg}°  Sound: ${muted?'off':'on'}`])}
+  board.set(['TOP HOLLOWS (catches)',...list.map(([n,b],i)=>`${i+1}. ${n}  ${b}`)]);who.set(['APES IN THIS ROOM',nameOf(look.n),...Object.values(others).map(o=>nameOf(o.n))]);term.set([nameOf(look.n),`Room ${room}: ${status}`,`Players: ${1+Object.keys(others).length}/20`,`Turn: ${turnDeg}°  Sound: ${muted?'off':'on'}`])}
  motes.position.y=Math.sin(t*.3)*.15;for(const l of lamps){const near=Math.abs(l.x-hp.x)+Math.abs(l.z-hp.z)<32&&Math.abs(l.y-hp.y)<7;for(const o of l.o)o.visible=near}
  for(const o of gore)o.visible=Math.abs(o.position.x-hp.x)+Math.abs(o.position.z-hp.z)<24&&Math.abs(o.position.y-hp.y)<6}
 
@@ -710,12 +744,12 @@ renderer.setAnimationLoop((time,frame)=>{xrFrame=frame;const dt=Math.min(clock.g
  H.copy(headPos());F.set(0,0,-1).applyQuaternion(headQuat());
  if(Math.abs(turn)>.7&&!turned){const a=-Math.sign(turn)*turnDeg*Math.PI/180,o=rig.position.clone().sub(H).applyAxisAngle(v(0,1,0),a);rig.position.x=H.x+o.x;rig.position.z=H.z+o.z;rig.rotation.y+=a;turned=true;vel.applyAxisAngle(v(0,1,0),a);hist=[];for(const h of hands){h.pos=null;h.touching=false}}else if(Math.abs(turn)<.3)turned=false;
  if(s)gorilla(dt);const len=s||(lost[0]&&lost[1])?0:Math.hypot(ix,iz);if(len>.1){const k=(keys.ShiftLeft||keys.ShiftRight?3.4:2.2)*dt/Math.max(1,len),yaw=Math.atan2(-F.x,-F.z),c=Math.cos(yaw),n=Math.sin(yaw),dx=(ix*c+iz*n)*k,dz=(iz*c-ix*n)*k;
-  const y=rig.position.y;let px=H.x,pz=H.z;if(can(px+dx,pz,y))px+=dx;if(can(px,pz+dz,y))pz+=dz;rig.position.x+=px-H.x;rig.position.z+=pz-H.z;H.x=px;H.z=pz;
+  const y=rig.position.y;let px=H.x,pz=H.z;if(can(px+dx,pz,up?-4:y,y))px+=dx;if(can(px,pz+dz,up?-4:y,y))pz+=dz;rig.position.x+=px-H.x;rig.position.z+=pz-H.z;H.x=px;H.z=pz;
   step+=Math.hypot(dx,dz);if(step>.8&&ac){step=0;tone(110,50,ac.currentTime,.12,.18,ac.destination,'triangle')}}
- const cx=Math.floor(H.x/S),cz=Math.floor(H.z/S);if(!s&&open(cx,cz))rig.position.y=floorY(H.z,cz);
+ const cx=Math.floor(H.x/S),cz=Math.floor(H.z/S);if(!s&&open(cx,cz))rig.position.y=up?-1.8:floorY(H.z,cz);
  if(at(cx,cz)=='x'&&!found.has(cx+','+cz)){found.add(cx+','+cz);say(`Hidden passage ${found.size} of 3`,4)}
  if((msgT-=dt)<0)msg.textContent='';
- playing=menu.style.display=='none';if(playing){portals();gatesStep();gore2(time/1000);drops.visible=LOBBY_GORE&&mode=='lobby';infect(dt,time/1000);monster(dt,time/1000);dread(dt)}social(dt);headsetText();
+ playing=menu.style.display=='none';if(playing){portals();gatesStep();gore2(time/1000);drops.visible=LOBBY_GORE&&mode=='lobby';infect(dt,time/1000);bunker(dt);monster(dt,time/1000);dread(dt)}social(dt);headsetText();
  homeBtn.style.display=playing&&!s&&mode!='lobby'?'block':'none';
  sky.intensity=mode=='lobby'?1.05:.55;
  fl=Math.random()<.05?(Math.random()<.5?.1:1):fl;U.fl.value=fl;fm.color.setScalar(.2+.8*fl);U.head.value.copy(H);U.dir.value.copy(F);
