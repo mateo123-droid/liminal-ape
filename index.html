@@ -6,10 +6,10 @@ button{font:inherit;padding:12px 24px;background:#c9bd6a;color:#14120a;border:0;
 #msg{position:fixed;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom));text-align:center;pointer-events:none}</style></head><body>
 <div id="menu"><h1>Echo Ape</h1><p>Phone: drag left side to walk, right side to look.<br>Computer: WASD and drag. Headset: push off floors and walls with your hands. Right stick turns, and clicking it resets your height (stand up straight). Hold grip to hang on walls. B or Y (L on computer) returns to the lobby. Shift sprints on computer.<br>Monster: you are the Hollow, catch the monkeys. Explore: don't let a Hollow reach you.</p>
 <button id="play">Play on screen</button><button id="vr" disabled>Checking for VR…</button></div><div id="msg"></div><button id="home" style="display:none;position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;padding:8px 14px">Lobby</button>
-<script>onerror=(m,u,l)=>{const p=document.querySelector("#menu p");if(p){p.textContent="Game error: "+m+" (line "+l+")";document.getElementById("menu").style.display="flex"}}</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>onerror=(m,u,l,c,e)=>{const p=document.querySelector("#menu p");if(p){p.textContent="Game error: "+m+" (line "+l+") "+(u||"").split("/").pop()+" "+(e&&e.stack||"").slice(0,300);document.getElementById("menu").style.display="flex"}}</script>
+<script crossorigin="anonymous" src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script>
 const MAP=[
 "########################",
