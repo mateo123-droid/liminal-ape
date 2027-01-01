@@ -4,8 +4,8 @@
 canvas{display:block}#menu{position:fixed;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;background:rgba(0,0,0,.82);text-align:center;padding:24px}
 button{font:inherit;padding:12px 24px;background:#c9bd6a;color:#14120a;border:0;border-radius:3px}button:disabled{opacity:.4}
 #msg{position:fixed;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom));text-align:center;pointer-events:none}</style></head><body>
-<div id="menu"><h1>Echo Ape</h1><p>Phone: drag left side to walk, right side to look.<br>Computer: WASD and drag. Headset: push off floors and walls with your hands. Right stick turns. B or Y (L on computer) returns to the lobby.</p>
-<button id="play">Play on screen</button><button id="vr" disabled>Checking for VR…</button></div><div id="msg"></div>
+<div id="menu"><h1>Echo Ape</h1><p>Phone: drag left side to walk, right side to look.<br>Computer: WASD and drag. Headset: push off floors and walls with your hands. Right stick turns. B or Y (L on computer) returns to the lobby. Shift sprints on computer.<br>The Hunt: grab all 5 bananas without getting caught.</p>
+<button id="play">Play on screen</button><button id="vr" disabled>Checking for VR…</button></div><div id="msg"></div><button id="home" style="display:none;position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;padding:8px 14px">Lobby</button>
 <script>onerror=(m,u,l)=>{const p=document.querySelector("#menu p");if(p){p.textContent="Game error: "+m+" (line "+l+")";document.getElementById("menu").style.display="flex"}}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
@@ -165,7 +165,7 @@ vr.onclick=async()=>{sound();try{const s=await navigator.xr.requestSession('imme
 function can(x,z,y){for(const[dx,dz]of[[.3,.3],[-.3,.3],[.3,-.3],[-.3,-.3]]){const cx=Math.floor((x+dx)/S),cz=Math.floor((z+dz)/S);if(!open(cx,cz)||'pr'.includes(at(cx,cz))||Math.abs(floorY(z+dz,cz)-y)>.6)return false}
  return!solids.some(s=>x>s[0]-.25&&x<s[1]+.25&&z>s[2]-.25&&z<s[3]+.25)}
 const clock=new THREE.Clock(),H=v(0,0,0),F=v(0,0,0),found=new Set();let turned=false,step=0,fl=1,msgT=0;
-const hands=[0,1].map(i=>{const g=renderer.xr.getControllerGrip(i);g.add(new THREE.Mesh(new THREE.SphereGeometry(.07,12,8),new THREE.MeshBasicMaterial({color:0x2a2420})));rig.add(g);return{g,prev:null,local:null,anchor:null,n:null}});
+const hands=[0,1].map(i=>{const g=renderer.xr.getControllerGrip(i);g.add(new THREE.Mesh(new THREE.SphereGeometry(.07,12,8),new THREE.MeshBasicMaterial({color:0x2a2420})));rig.add(g);const ctrl=renderer.xr.getController(i);rig.add(ctrl);return{ctrl,curl:[0,0,0],g,prev:null,local:null,anchor:null,n:null}});
 let xrFrame=null;
 function view(){if(!renderer.xr.isPresenting||!xrFrame)return null;const p=xrFrame.getViewerPose(renderer.xr.getReferenceSpace());return p&&p.transform}
 function headPos(){const t=view();return t?v(t.position.x,t.position.y,t.position.z).applyQuaternion(rig.quaternion).add(rig.position):camera.getWorldPosition(v(0,0,0))}
@@ -176,8 +176,12 @@ function hit(p){const cx=Math.floor(p.x/S),cz=Math.floor(p.z/S);if(!open(cx,cz)|
 function fits(p){for(const[a,b]of[[.22,.22],[-.22,.22],[.22,-.22],[-.22,-.22]]){const x=p.x+a,z=p.z+b;if(!open(Math.floor(x/S),Math.floor(z/S))||ground(x,z)>p.y-.35)return false;
   if(solids.some(o=>o[5]!=null&&x>o[0]&&x<o[1]&&z>o[2]&&z<o[3]&&o[4]<p.y+.15&&o[5]>p.y-.4))return false}return true}
 const under=p=>solids.reduce((m,o)=>o[5]!=null&&p.x>o[0]-.15&&p.x<o[1]+.15&&p.z>o[2]-.15&&p.z<o[3]+.15&&o[5]<=p.y-.3?Math.max(m,o[5]):m,ground(p.x,p.z));
-const ARM=1.2,hist=[];let wasTouching=false;
-function reach(h){const head=headPos(),sh=head.clone().setY(head.y-.25);return h.g.getWorldPosition(v(0,0,0)).sub(sh).multiplyScalar(ARM).add(sh)}
+const ARM_STRETCH=.6,hist=[];let wasTouching=false;
+function reach(h){const head=headPos(),f=v(0,0,-1).applyQuaternion(headQuat()).setY(0);if(f.lengthSq()<.01)f.set(0,0,-1);f.normalize();
+ const right=v(-f.z,0,f.x),side=h.src?.handedness=='left'?-1:1;
+ const sh=head.addScaledVector(right,side*.19).addScaledVector(f,-.08);sh.y-=.23;
+ const d=h.g.getWorldPosition(v(0,0,0)).sub(sh),x=THREE.MathUtils.smoothstep(d.length(),.3,.65);
+ return d.multiplyScalar(1+ARM_STRETCH*x).add(sh)}
 function gorilla(dt){const move=v(0,0,0);let n=0;
  for(const h of hands){if(!h.g.visible){h.anchor=h.prev=null;continue}
   const cur=reach(h);if(!h.prev){h.prev=cur;continue}
@@ -238,6 +242,30 @@ function hat(i,g){if(i==1){part(low,redm,0,.15,0,.17,.08,.17,g);part(brim,redm,0
  if(i==3){part(brim,gold,0,.19,0,.13,.06,.13,g);for(let a=0;a<5;a++)part(spike,gold,Math.cos(a*1.257)*.11,.26,Math.sin(a*1.257)*.11,.03,.09,.03,g)}
  if(i==4)part(spike,mat(0x8a40c0),0,.3,0,.1,.26,.1,g)}
 function specs(i,g){if(!i)return;for(const d of[-1,1])i==1?part(ring,gold,d*.07,.03,-.205,.05,.05,.05,g):part(low,black,d*.07,.03,-.2,.058,.042,.015,g);part(brim,black,0,.04,-.21,.006,.05,.006,g).rotation.z=1.571}
+// arms and hands in the Jungle Rush style
+const RINGS=24,SIDES=16,palm=mat(0x4a2c18),cyl=new THREE.CylinderGeometry(1,1,1,10);
+function makeArm(fur,parent){const geo=new THREE.BufferGeometry(),count=(RINGS+1)*(SIDES+1),index=[];
+ for(const n of['position','normal'])geo.setAttribute(n,new THREE.BufferAttribute(new Float32Array(count*3),3));
+ for(let i=0;i<RINGS;i++)for(let j=0;j<SIDES;j++){const a=i*(SIDES+1)+j,b=a+1,c=a+SIDES+1,d=c+1;index.push(a,b,c,b,d,c)}
+ geo.setIndex(index);const o=new THREE.Mesh(geo,fur);o.frustumCulled=false;parent.add(o);return o}
+const _p=new THREE.Vector3(),_t=new THREE.Vector3(),_a=new THREE.Vector3(),_b=new THREE.Vector3();
+function shapeArm(arm,s,e,w,side){const pos=arm.geometry.attributes.position,nor=arm.geometry.attributes.normal;let k=0;
+ for(let i=0;i<=RINGS;i++){const t=i/RINGS,u=1-t;
+  _p.set(0,0,0).addScaledVector(s,u*u).addScaledVector(e,2*u*t).addScaledVector(w,t*t);
+  _t.set(0,0,0).addScaledVector(s,-2*u).addScaledVector(e,2*u-2*t).addScaledVector(w,2*t).normalize();
+  _a.copy(side).addScaledVector(_t,-side.dot(_t));if(_a.lengthSq()<.001)_a.set(0,1,0).addScaledVector(_t,-_t.y);_a.normalize();_b.crossVectors(_t,_a);
+  const rad=.068-.026*t+.008*Math.sin(t*Math.PI*2)**2;
+  for(let j=0;j<=SIDES;j++,k++){const q=j/SIDES*Math.PI*2,c=Math.cos(q),n=Math.sin(q),x=_a.x*c+_b.x*n,y=_a.y*c+_b.y*n,z=_a.z*c+_b.z*n;
+   pos.setXYZ(k,_p.x+x*rad,_p.y+y*rad,_p.z+z*rad);nor.setXYZ(k,x,y,z)}}
+ pos.needsUpdate=nor.needsUpdate=true}
+function segment(g,len,r){part(cyl,palm,0,0,-len/2,r,len,r,g).rotation.x=Math.PI/2;part(low,palm,0,0,0,r,r,r,g);part(low,palm,0,0,-len,r,r,r,g)}
+function makeHand(side,fur,parent){const hand=new THREE.Group();parent.add(hand);
+ part(low,palm,0,0,0,.033,.058,.06,hand);part(low,fur,side*.008,0,.035,.04,.05,.045,hand);
+ const fingers=[[0,.028,-.042,0],[0,-.028,-.042,0],[-side*.008,.045,0,.9]].map(([x,y,z,tilt])=>{
+  const base=new THREE.Group(),j1=new THREE.Group(),j2=new THREE.Group();base.position.set(x,y,z);base.rotation.x=tilt;
+  segment(j1,.045,.02);j2.position.z=-.045;segment(j2,.035,.018);j1.add(j2);base.add(j1);hand.add(base);return{j1,j2}});
+ return{hand,fingers}}
+
 function monkey(l,parent=scene){const fur=mat(COLORS[l.c]),face=mat(0xd9ac82),root=new THREE.Group(),head=new THREE.Group(),body=new THREE.Group();parent.add(root);root.add(head,body);
  part(low,fur,0,0,0,.23,.21,.2,head);part(low,face,0,-.075,-.135,.15,.11,.1,head);part(low,face,0,.045,-.135,.16,.085,.06,head);const eyes=[];
  for(const d of[-1,1]){const e=new THREE.Group();e.position.set(d*.072,.04,-.19);head.add(e);part(low,white,0,0,0,.055,.065,.03,e);part(low,black,-d*.008,-.005,-.028,.03,.038,.012,e);part(low,white,-d*.018,.012,-.04,.009,.009,.004,e);eyes.push(e);
@@ -246,15 +274,19 @@ function monkey(l,parent=scene){const fur=mat(COLORS[l.c]),face=mat(0xd9ac82),ro
  hat(l.h,head);specs(l.g,head);
  part(low,fur,0,-.36,.03,.25,.23,.2,body);part(low,face,0,-.38,-.1,.16,.17,.09,body);part(low,fur,0,-.57,.05,.16,.13,.15,body);
  for(let i=0;i<7;i++)part(low,fur,0,-.62+i*i*.008,.2+i*.065-i*i*.004,.04,.04,.055,body);
- const arms=[-1,1].map(d=>{const up=part(stick,fur,0,0,0,1,1,1,root),fore=part(stick,fur,0,0,0,1,1,1,root),hand=new THREE.Group();root.add(hand);
-  part(low,face,0,0,0,.095,.06,.1,hand);for(let i=-1;i<=1;i++)part(low,face,i*.04,0,-.085,.018,.018,.045,hand);part(low,face,-d*.075,0,-.01,.04,.018,.018,hand);return{d,up,fore,hand}});
+ const arms=[-1,1].map(d=>({d,arm:makeArm(fur,root),cap:part(low,fur,0,0,0,.075,.075,.075,root),...makeHand(d,fur,root)}));
  return{root,head,body,arms,eyes}}
 const UP=v(0,1,0);
-function bone3(o,a,b,r){o.position.copy(a).add(b).multiplyScalar(.5);const d=b.clone().sub(a),n=d.length()||.001;o.scale.set(r,n,r);o.quaternion.setFromUnitVectors(UP,d.divideScalar(n))}
-function pose(m,hp,hq,hs,t){m.head.position.copy(hp);m.head.quaternion.copy(hq);const f=v(0,0,-1).applyQuaternion(hq),yaw=Math.atan2(-f.x,-f.z),q=new THREE.Quaternion().setFromAxisAngle(UP,yaw);
+function pose(m,hp,hq,hs,t,rot,curl){m.head.position.copy(hp);m.head.quaternion.copy(hq);const f=v(0,0,-1).applyQuaternion(hq),yaw=Math.atan2(-f.x,-f.z),q=new THREE.Quaternion().setFromAxisAngle(UP,yaw);
  m.body.position.copy(hp);m.body.quaternion.copy(q);const blink=(t+m.root.id)%4<.12?.1:1;for(const e of m.eyes)e.scale.y=blink;
- m.arms.forEach((a,i)=>{const sh=v(a.d*.23,-.26,.02).applyQuaternion(q).add(hp),h=hs[i],el=sh.clone().lerp(h,.5).add(v(a.d*.14,-.08,.08).applyQuaternion(q));bone3(a.up,sh,el,.065);bone3(a.fore,h,el,.085);a.hand.position.copy(h);a.hand.quaternion.copy(q)})}
-function drop(m){m.root.parent.remove(m.root)}
+ const right=v(1,0,0).applyQuaternion(q),ahead=v(0,0,-1).applyQuaternion(q);
+ m.arms.forEach((a,i)=>{const sh=hp.clone().addScaledVector(right,a.d*.19).addScaledVector(ahead,-.08);sh.y-=.23;
+  a.hand.position.copy(hs[i]);a.hand.quaternion.copy(rot&&rot[i]||q);
+  const wr=v(0,0,.055).applyQuaternion(a.hand.quaternion).add(hs[i]),bend=.05+Math.max(0,.75-sh.distanceTo(wr))*.45;
+  const el=sh.clone().lerp(wr,.5).addScaledVector(right,a.d*bend).addScaledVector(ahead,-bend*.6);el.y-=bend*.7;
+  a.cap.position.copy(sh);shapeArm(a.arm,sh,el,wr,right);
+  a.fingers.forEach((f,j)=>{const c=curl?curl[i*3+j]:0;f.j1.rotation.y=a.d*(.1+c*1.2);f.j2.rotation.y=a.d*(.15+c*1.3)})})}
+function drop(m){m.root.parent.remove(m.root);for(const a of m.arms)a.arm.geometry.dispose()}
 
 // ---- mirror: a copy of each monkey in an alcove, flipped through the glass ----
 const mirror=new THREE.Group();mirror.scale.z=-1;mirror.position.z=156;scene.add(mirror);
@@ -264,7 +296,7 @@ function dress(){if(me){drop(me);drop(meM)}me=monkey(look);meM=monkey(look,mirro
 
 // ---- signs, portals, shop, terminal, leaderboard ----
 sign(['ECHO APE'],10,1.2,36,-.5,60.05,0,'#ffd36b');
-for(const[x,c,t]of[[27,'#ff4a3a','THE HUNT'],[45,'#55b8ff','EXPLORE']]){sign([t,'walk in'],3,.9,x,-1,60.06,0,c);const p=new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.5),new THREE.MeshBasicMaterial({color:c}));p.position.set(x,-2.75,60.04);scene.add(p);const d=p.clone();d.material=new THREE.MeshBasicMaterial({color:0x050505});d.scale.set(.85,.9,1);d.position.z=60.05;scene.add(d)}
+for(const[x,c,t]of[[27,'#ff4a3a','THE HUNT'],[45,'#55b8ff','EXPLORE']]){sign([t,x<36?'find 5 bananas':'walk in'],3,.9,x,-1,60.06,0,c);const p=new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.5),new THREE.MeshBasicMaterial({color:c}));p.position.set(x,-2.75,60.04);scene.add(p);const d=p.clone();d.material=new THREE.MeshBasicMaterial({color:0x050505});d.scale.set(.85,.9,1);d.position.z=60.05;scene.add(d)}
 sign(['COSMETICS SHOP','everything is free'],5,1.2,18.05,-1.4,68,1.571,'#7dffb0');
 sign(['THE LOUNGE'],4,.8,53.95,-1.6,69,-1.571,'#ff9ad5');
 sign(['MIRROR'],3,.5,36,-.65,77.8,3.142);
@@ -314,7 +346,7 @@ function join(n){room=n;const old=peer;peer=null;old?.destroy();Object.keys(othe
  p.on('open',()=>{if(p!=peer)return;status='hosting';p.on('connection',c=>{if(conns.length>=5){c.on('open',()=>c.close());return}
    c.on('open',()=>conns.push(c));c.on('data',d=>{if(receive(d,c.peer))for(const o of conns)if(o!=c&&o.open)o.send({...d,id:c.peer,m:null})});c.on('close',()=>{conns=conns.filter(o=>o!=c);forget(c.peer)})})});
  p.on('error',e=>{if(p!=peer)return;if(e.type!='unavailable-id'){status='offline (solo)';return}
-   p=peer=new Peer();isHost=false;p.on('open',()=>{const c=p.connect(key);c.on('open',()=>{conns=[c];status='joined'});c.on('data',d=>receive(d,d.id||'host'));
+   p=peer=new Peer();isHost=false;p.on('open',()=>{const c=p.connect(key);c.on('open',()=>{conns=[c];status='joined';tries=0});c.on('data',d=>receive(d,d.id||'host'));
     c.on('close',()=>{if(p==peer&&tries++<5)setTimeout(()=>join(room),500+Math.random()*1500)})});p.on('error',()=>status='room full or unreachable')})}
 const nums=(a,n)=>Array.isArray(a)&&a.length==n&&a.every(Number.isFinite);
 function receive(d,id){if(!d||!nums(d.p,7)||!nums(d.l,3)||!nums(d.r,3)||!nums(d.k,6))return false;
@@ -326,21 +358,67 @@ let sent=0,boardT=0;
 function social(dt){const t=performance.now()/1000,hp=headPos(),hq=headQuat(),xr=renderer.xr.isPresenting;
  if(playing&&!started){started=true;join(1)}
  const yq=new THREE.Quaternion().setFromAxisAngle(UP,Math.atan2(-F.x,-F.z)),moving=Math.hypot(mx,my)>.1||keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD;
- const hs=hands.map((h,i)=>{if(xr&&h.g.visible)return(h.anchor||h.prev||reach(h)).clone();const d=i?1:-1;return v(d*.27,-.36,-.52+(moving?Math.sin(t*9)*.22*d:0)).applyQuaternion(yq).add(hp)});
- decor(t);pose(me,hp,hq,hs,t);pose(meM,hp,hq,hs,t);meM.root.visible=hp.z>66;
+ // [left, right], whichever order the headset connected the controllers in
+ const pair=hands[0].src?.handedness=='right'?[hands[1],hands[0]]:hands;
+ const hs=pair.map((h,i)=>{if(xr&&h.g.visible)return(h.anchor||h.prev||reach(h)).clone();const d=i?1:-1;return v(d*.27,-.36,-.52+(moving?Math.sin(t*9)*.22*d:0)).applyQuaternion(yq).add(hp)});
+ const rot=pair.map(h=>xr&&h.g.visible?h.ctrl.getWorldQuaternion(new THREE.Quaternion()):null);
+ const curl=pair.flatMap(h=>{const b=xr&&h.src?.gamepad?.buttons||[],press=[Math.max(b[0]?.value||0,b[0]?.touched?.25:0),b[1]?.value||0,[3,4,5,6].some(i=>b[i]?.pressed||b[i]?.touched)?1:0];
+  return h.curl=h.curl.map((c,j)=>c+(press[j]-c)*Math.min(1,dt*18))});
+ decor(t);pose(me,hp,hq,hs,t,rot,curl);pose(meM,hp,hq,hs,t,rot,curl);meM.root.visible=hp.z>66;
  for(const id in others){const o=others[id],d=o.d;if(t*1000-o.seen>6000){forget(id);continue}
   const p=v(d.p[0],d.p[1],d.p[2]),cur=o.m.head.position.lengthSq()?o.m.head.position.clone().lerp(p,.35):p,shift=cur.clone().sub(p),h=[d.l,d.r].map(a=>v(...a).add(shift)),q=new THREE.Quaternion(...d.p.slice(3)).normalize();
-  pose(o.m,cur,q,h,t);pose(o.mm,cur,q,h,t);o.mm.root.visible=cur.z>66;o.tag.position.set(cur.x,cur.y+.65,cur.z)}
+  const hr=nums(d.q,8)?[0,4].map(i=>new THREE.Quaternion(...d.q.slice(i,i+4)).normalize()):null,hc=nums(d.f,6)?d.f:null;
+  pose(o.m,cur,q,h,t,hr,hc);pose(o.mm,cur,q,h,t,hr,hc);o.mm.root.visible=cur.z>66;o.tag.position.set(cur.x,cur.y+.65,cur.z)}
  for(const h of hands)if(xr&&h.g.visible){const w=h.g.getWorldPosition(v(0,0,0));const b=buttons.find(b=>b.position.distanceTo(w)<.22);if(b&&h.touch!=b)press(b);h.touch=b}
- if((sent+=dt)>.066&&conns.length){sent=0;const r=x=>Math.round(x*1000)/1000,pack={p:[...hp.toArray(),...hq.toArray()].map(r),l:hs[0].toArray().map(r),r:hs[1].toArray().map(r),k:[look.c,look.h,look.g,look.n,best,mode=='hunt'?1:0],m:isHost?[...ape.position.toArray(),ape.rotation.y]:null};
+ if((sent+=dt)>.066&&conns.length){sent=0;const r=x=>Math.round(x*1000)/1000,pack={p:[...hp.toArray(),...hq.toArray()].map(r),q:rot.flatMap(o=>(o||yq).toArray()).map(r),f:curl.map(r),l:hs[0].toArray().map(r),r:hs[1].toArray().map(r),k:[look.c,look.h,look.g,look.n,best,mode=='hunt'?1:0],m:isHost?[...ape.position.toArray(),ape.rotation.y]:null};
   for(const c of conns)if(c.open)c.send(pack)}
  if((boardT+=dt)>1){boardT=0;const list=[[nameOf(look.n)+' (you)',best],...Object.values(others).map(o=>[nameOf(o.n),o.best])].sort((a,b)=>b[1]-a[1]).slice(0,5);
-  board.set(['TOP SURVIVORS (hunt)',...list.map(([n,b],i)=>`${i+1}. ${n}  ${b}s`)]);term.set([nameOf(look.n),`Room ${room}: ${status}`,`Players: ${1+Object.keys(others).length}/6`,`Turn: ${turnDeg}°  Sound: ${muted?'off':'on'}`])}
+  board.set(['TOP SURVIVORS (hunt)',...list.map(([n,b],i)=>`${i+1}. ${n}  ${b}s`)]);term.set([nameOf(look.n),`Room ${room}: ${status}`,`Players: ${1+Object.keys(others).length}/6`,`Turn: ${turnDeg}°  Sound: ${muted?'off':'on'}  Escapes: ${escapes}`])}
  motes.position.y=Math.sin(t*.3)*.15;for(const l of lamps){const near=Math.abs(l.x-hp.x)+Math.abs(l.z-hp.z)<32&&Math.abs(l.y-hp.y)<7;for(const o of l.o)o.visible=near}}
+
+// ---- saving ----
+let escapes=0;
+try{const s=JSON.parse(localStorage.getItem('echoape'));if(s){Object.assign(look,s.look);best=s.best|0;escapes=s.escapes|0;turnDeg=s.turn==45?45:30;dress()}}catch(e){}
+const save=()=>{try{localStorage.setItem('echoape',JSON.stringify({look,best,escapes,turn:turnDeg}))}catch(e){}};
+setInterval(save,3000);addEventListener('pagehide',save);
+
+// ---- bananas: the goal of the hunt ----
+const bananas=[],yel=new THREE.MeshBasicMaterial({color:0xffd92e});
+for(let i=0;i<5;i++){const g=new THREE.Group();g.visible=false;scene.add(g);
+ part(new THREE.TorusGeometry(.22,.065,8,12,2.2),yel,0,0,0,1,1,1,g).rotation.z=-2.7;
+ g.add(new THREE.Sprite(new THREE.SpriteMaterial({map:glow.map,color:0xffd040,blending:THREE.AdditiveBlending,depthWrite:false})));bananas.push(g)}
+function scatter(){const start=cell(v(10.5,0,16.5)),q=[start],done=new Set([start+'']);
+ for(let i=0;i<q.length;i++){const[x,z]=q[i];for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=[x+dx,z+dz];if(!done.has(n+'')&&'#p'.indexOf(at(...n))<0){done.add(n+'');q.push(n)}}}
+ const pool=q.filter(([x,z])=>Math.hypot(x-start[0],z-start[1])>5&&!'sx'.includes(at(x,z))),picked=[];
+ for(const b of bananas){let c,tries=0;do c=pool[Math.random()*pool.length|0];while(tries++<200&&picked.some(o=>Math.hypot(o[0]-c[0],o[1]-c[1])<5));
+  picked.push(c);const z=(c[1]+.5)*S;b.position.set((c[0]+.5)*S,floorY(z,c[1])+1,z);b.visible=true}}
+const left=()=>bananas.filter(b=>b.visible).length;
+function say(t,s=3){msg.textContent=t;msgT=s}
+function collect(t){let near=99;for(const b of bananas){b.visible=b.visible&&mode=='hunt';if(!b.visible)continue;
+  b.rotation.y=t*2;const d=Math.hypot(b.position.x-H.x,b.position.z-H.z);near=Math.min(near,d);
+  const touched=hands.some(h=>h.g.visible&&renderer.xr.isPresenting&&h.g.getWorldPosition(v(0,0,0)).distanceTo(b.position)<.5);
+  if(touched||d<1&&Math.abs(H.y-b.position.y)<1.6){b.visible=false;if(ac)tone(520,1040,ac.currentTime,.25,.3,ac.destination,'triangle');
+   if(left())say(`Banana! ${left()} to go`);else{escapes++;save();say(`You escaped in ${alive|0}s!  Total escapes: ${escapes}`,6);toLobby();home();grace=6;chase=0}}}}
+
+// heartbeat and controller buzz as the Hollow closes in
+let beat=0;
+function dread(dt){if(mode!='hunt'||caught>0)return;const d=Math.hypot(H.x-ape.position.x,H.z-ape.position.z);if((beat-=dt)>0||d>14)return;beat=.3+d*.06;
+ const k=1-d/14;if(ac){tone(65,35,ac.currentTime,.14,.1+k*.5,ac.destination,'sine');tone(55,30,ac.currentTime+.16,.14,.05+k*.35,ac.destination,'sine')}
+ for(const h of hands)h.src?.gamepad?.hapticActuators?.[0]?.pulse(.1+k*.7,60)}
+
+// text inside the headset (the page text can't be seen in VR)
+const hud=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthTest:false,depthWrite:false}));hud.scale.set(1.1,.14,1);hud.renderOrder=9;scene.add(hud);
+let hudText='';
+function headsetText(){const t=msg.textContent;hud.visible=renderer.xr.isPresenting&&!!t;if(!hud.visible)return;
+ if(t!=hudText){hudText=t;hud.material.map?.dispose();hud.material.map=text([t],1.1,.14);hud.material.needsUpdate=true}
+ hud.position.set(0,-.28,-1.2).applyQuaternion(headQuat()).add(headPos())}
+
+const homeBtn=document.getElementById('home');homeBtn.onclick=()=>{if(caught<=0)toLobby();homeBtn.blur()};
+onblur=()=>{for(const k in keys)keys[k]=0;mx=my=0};
 
 // ---- portals and the Hollow ----
 function hunt(dt){const p=ape.position;
- if(mode=='lobby'&&H.z<61){for(const[x,m]of[[27,'hunt'],[45,'explore']])if(Math.abs(H.x-x)<1.2){mode=m;go(10.5,0,16.5);grace=12;alive=0}}
+ if(mode=='lobby'&&H.z<61){for(const[x,m]of[[27,'hunt'],[45,'explore']])if(Math.abs(H.x-x)<1.2){mode=m;go(10.5,0,16.5);grace=12;alive=0;if(m=='hunt'){scatter();say('Find all 5 bananas. It wakes in 12 seconds.',5)}}}
  if(caught>0){if((caught-=dt)<=0){toLobby();home();grace=6;chase=0;msg.textContent=''}return}
  if(mode=='hunt'){alive+=dt;best=Math.max(best,alive|0)}
  const targets=[];if(mode=='hunt')targets.push(H);for(const o of Object.values(others))if(o.hunting)targets.push(v(o.d.p[0],o.d.p[1],o.d.p[2]));
@@ -366,13 +444,14 @@ renderer.setAnimationLoop((time,frame)=>{xrFrame=frame;const dt=Math.min(clock.g
  if(keys.KeyL&&mode!='lobby')toLobby();
  H.copy(headPos());F.set(0,0,-1).applyQuaternion(headQuat());
  if(Math.abs(turn)>.7&&!turned){const a=-Math.sign(turn)*turnDeg*Math.PI/180,o=rig.position.clone().sub(H).applyAxisAngle(v(0,1,0),a);rig.position.x=H.x+o.x;rig.position.z=H.z+o.z;rig.rotation.y+=a;turned=true;for(const h of hands)h.anchor=h.prev=null}else if(Math.abs(turn)<.3)turned=false;
- if(s&&caught<=0)gorilla(dt);const len=s||caught>0?0:Math.hypot(ix,iz);if(len>.1){const k=2.2*dt/Math.max(1,len),yaw=Math.atan2(-F.x,-F.z),c=Math.cos(yaw),n=Math.sin(yaw),dx=(ix*c+iz*n)*k,dz=(iz*c-ix*n)*k;
+ if(s&&caught<=0)gorilla(dt);const len=s||caught>0?0:Math.hypot(ix,iz);if(len>.1){const k=(keys.ShiftLeft||keys.ShiftRight?3.4:2.2)*dt/Math.max(1,len),yaw=Math.atan2(-F.x,-F.z),c=Math.cos(yaw),n=Math.sin(yaw),dx=(ix*c+iz*n)*k,dz=(iz*c-ix*n)*k;
   const y=rig.position.y;let px=H.x,pz=H.z;if(can(px+dx,pz,y))px+=dx;if(can(px,pz+dz,y))pz+=dz;rig.position.x+=px-H.x;rig.position.z+=pz-H.z;H.x=px;H.z=pz;
   step+=Math.hypot(dx,dz);if(step>.8&&ac){step=0;tone(110,50,ac.currentTime,.12,.18,ac.destination,'triangle')}}
  const cx=Math.floor(H.x/S),cz=Math.floor(H.z/S);if(!s&&open(cx,cz))rig.position.y=floorY(H.z,cz);
- if(at(cx,cz)=='x'&&!found.has(cx+','+cz)){found.add(cx+','+cz);msg.textContent=`Hidden passage ${found.size} of 3`;msgT=4}
+ if(at(cx,cz)=='x'&&!found.has(cx+','+cz)){found.add(cx+','+cz);say(`Hidden passage ${found.size} of 3`,4)}
  if((msgT-=dt)<0&&caught<=0)msg.textContent='';
- playing=menu.style.display=='none';if(playing)hunt(dt);social(dt);
+ playing=menu.style.display=='none';if(playing){hunt(dt);collect(time/1000);dread(dt)}social(dt);headsetText();
+ homeBtn.style.display=playing&&!s&&mode!='lobby'?'block':'none';
  sky.intensity=mode=='lobby'||caught>0?1.4:.55;
  fl=Math.random()<.05?(Math.random()<.5?.1:1):fl;U.fl.value=fl;fm.color.setScalar(.2+.8*fl);U.head.value.copy(H);U.dir.value.copy(F);
  if(hum){let d=99;for(const l of lamps)d=Math.min(d,Math.hypot(l.x-H.x,l.z-H.z));hum.gain.value=.015+.11/(1+d*d*.3)}
