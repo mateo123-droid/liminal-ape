@@ -657,6 +657,14 @@ const done=k=>{q[k]=1;showQ()};
 button('Claim',39.5,-3.45,60.14,0,()=>{const n=q.door+q.room;q.xp+=n-q.claimed;q.claimed=n;showQ()},'#164');showQ();
 const doors=[[12,70.5,12.35,68.6,1.571],[60,70.5,59.65,68.6,-1.571]].map(([x,z,bx,bz,ry])=>{const d=slab(x-.15,x+.15,z-1.5,z+1.5,Y,.5,mat(0x8a6a12));d.open=false;
  button('OPEN',bx,Y+1,bz,ry,()=>{d.open=!d.open;d.open?solids.splice(solids.indexOf(d.c),1):solids.push(d.c);if(d.open)done('door');if(ac)tone(70,45,ac.currentTime,1.2,.5,ac.destination,'sawtooth')},'#0a7a2a');return d});
+// ---- staff only room: the door opens for MOD and OWNER only ----
+{const wm=basic(0x1a1c1f),W=(x0,x1,z0,z1,y0=0,y1=4.5)=>slab(x0,x1,z0,z1,Y+y0,Y+y1,wm);
+W(32,35.2,129.85,130.15);W(36.8,40,129.85,130.15);W(35.2,36.8,129.85,130.15,2.8);W(31.85,32.15,130.15,135);W(39.85,40.15,130.15,135);
+const d=slab(35.2,36.8,129.92,130.08,Y,Y+2.8,mat(0x8d9194)),knob=P(low,black,36.45,Y+1.25,129.82,.09,.09,.09);let open=false;
+sign(['Staff Only'],2.4,.5,36,Y+3.35,129.83,Math.PI,'#8affd8','#1a1c1f');
+const use=()=>{if(!myRole)return say('Staff Only: moderators and owners',4);open=!open;d.o.visible=knob.visible=!open;open?solids.splice(solids.indexOf(d.c),1):solids.push(d.c);if(ac)tone(70,45,ac.currentTime,1.2,.5,ac.destination,'sawtooth')};
+button('STAFF',34.7,Y+1.2,129.83,Math.PI,use,'#444');button('STAFF',34.7,Y+1.2,130.17,0,use,'#444');
+sign(['STAFF ROOM'],3,.7,36,Y+2.6,134.9,Math.PI,'#ffd21a')}
 // ---- moderators: only fingerprints of the codes are stored here, never the codes ----
 const ROLE_HASH={'bb12ab5537d32e27d7b592c00397a981e6d237274e08b699d60cefea8c3319ee':2,'4b3866836ce0fcd89f02cff6e7c20cb45d32ec5cae64c97a3edff11e51b3cbfe':1},ROLE=['','MOD','OWNER'];
 let myRole=0,myKey='',uid='';const roleCache={},kickedFor=new Set();let banned=[];
