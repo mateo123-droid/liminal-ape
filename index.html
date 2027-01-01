@@ -35,9 +35,9 @@ const MAP=[
 "########################",
 "####bbbbbbbbbbbbbbbb####",
 "####bbbbbbbbbbbbbbbb####",
-"#vv#bbbbbbbbbbbbbbbb#vv#",
-"#vvvbbbbbbbbbbbbbbbbvvv#",
-"#vv#bbbbbbbbbbbbbbbb#vv#",
+"#vv#bbbbbbbbbbbbbbbb####",
+"#vvvbbbbbbbbbbbbbbbb####",
+"#vv#bbbbbbbbbbbbbbbb####",
 "####bbbbbbbbbbbbbbbb####",
 "##bbbbbbbbbbbbbbbbbbbb##",
 "##bbbbbbbbbbbbbbbbbbbb##",
@@ -514,7 +514,6 @@ function dress(){if(me){drop(me);drop(meM)}const evil=mode=='monster';me=monkey(
 // ---- signs, portals, shop, terminal, leaderboard ----
 sign(['ECHO APE RESEARCH FACILITY'],10,1.2,36,-.5,60.05,0,'#ffd36b');
 
-sign(['ARMORY'],4,.8,59.94,-1.6,65,-1.571,'#ff9ad5');
 
 const board=sign(['TOP HOLLOWS'],4,2.4,15,-2,134.8,3.142,'#ffd36b');
 const buttons=[];
@@ -629,7 +628,7 @@ for(let r=0;r<3;r++)for(let i=0;i<7;i++){const x=24.85+i*.55,y=Y+2.55-r*.52;P(bo
 sign(['APE PHOTOS'],1.6,.32,26.5,Y+3.25,65.78,0,'#fff','#1e5a2a')}
 for(let i=0;i<3;i++){const x=44.5+i*1.7;P(boxG,dark,x,Y+2.9,77.93,1.5,1,.08);P(boxG,basic(0x0d4a52),x,Y+2.9,77.87,1.35,.85,.02);for(let j=0;j<4;j++)P(boxG,cyan,x-.15,Y+3.2-j*.18,77.85,.8-j*.1,.04,.01)}
 // mine and infection gates at the tunnel ends
-for(const[x,c,t,ry]of[[3.1,0xffb030,'THE MINES',1.571],[68.9,0xff2a1a,'INFECTION',-1.571]]){const r=P(ring,basic(c),x,Y+1.4,70.5,1.15,1.15,.5);r.rotation.y=ry;halo(c,x,Y+1.4,70.5,4,4,0,ry);sign([t],2.4,.5,x,-1.05,70.5,ry,'#fff',c==0xff2a1a?'#600':'#630')}
+for(const[x,c,t,ry]of[[3.1,0xffb030,'THE MINES',1.571]]){const r=P(ring,basic(c),x,Y+1.4,70.5,1.15,1.15,.5);r.rotation.y=ry;halo(c,x,Y+1.4,70.5,4,4,0,ry);sign([t],2.4,.5,x,-1.05,70.5,ry,'#fff',c==0xff2a1a?'#600':'#630')}
 
 const UPY=Y+2.2,steel3=mat(0x59646b);
 const slab=(x0,x1,z0,z1,y0,y1,m)=>{const o=P(boxG,m,(x0+x1)/2,(y0+y1)/2,(z0+z1)/2,x1-x0,y1-y0,z1-z0),c=[x0,x1,z0,z1,y0,y1];solids.push(c);return{o,c}};
@@ -671,6 +670,40 @@ for(const d of[-1,1]){P(boxG,redW,31+d*.18,Y+1.2,92,.18,.26,.22);P(boxG,redW,31+
 P(stick,woodT,36,Y+1.35,92,.03,.55,.03).rotation.z=.6;P(boxG,mat(0xffd040),35.84,Y+1.58,92,.38,.07,.07).rotation.z=.6;
 P(brim,cyan,41,Y+1.3,92,.17,.45,.17);P(brim,dark,41,Y+1.57,92,.07,.08,.07)}
 
+// ---- extra detail: no new lights or shadows, all merged by material ----
+{const lo=new THREE.SphereGeometry(1,7,5),steel=mat(0x8d949c),rust=mat(0x7a3a22),hazard=basic(0xe8b020),black2=basic(0x14161a),leafA=mat(0x2e7a35),leafB=mat(0x1e5a2a),pot=mat(0x8a4a2a),
+ paper=basic(0xd8ccaa),fur=basic(0x0c1210),glass=basic(0x50ffc0,{transparent:true,opacity:.22,depthWrite:false}),screen=basic(0x30ff90),blood=basic(0x5a0505),redL=basic(0xff3020);
+const plant=(x,z,s=1)=>{P(brim,pot,x,Y+.25*s,z,.35*s,.5*s,.35*s);for(let i=0;i<11;i++){const a=i*2.4,r=(.1+(i%3)*.1)*s;P(lo,i%2?leafA:leafB,x+Math.cos(a)*r,Y+(.6+(i%4)*.18)*s,z+Math.sin(a)*r,.2*s,.08*s,.2*s).rotation.set(Math.sin(a)*.5,a,Math.cos(a)*.5)}block(x,z,.3*s,1)};
+// glass tank with a sleeping ape inside
+const tank=(x,z)=>{P(brim,dark,x,Y+.2,z,.6,.4,.6);P(brim,steel,x,Y+2.35,z,.6,.2,.6);P(brim,screen,x,Y+.42,z,.52,.04,.52);
+ P(lo,fur,x,Y+1.15,z,.28,.4,.24);P(lo,fur,x,Y+1.68,z,.2,.2,.2);for(const d of[-1,1]){P(lo,fur,x,Y+1,z+d*.3,.09,.42,.09);P(lo,screen,x,Y+1.72,z+d*.07,.21,.02,.02)}
+ P(brim,glass,x,Y+1.35,z,.52,1.85,.52);for(let i=0;i<6;i++)P(lo,glass,x+Math.sin(i*2)*.3,Y+.65+i*.27,z+Math.cos(i*3)*.3,.04,.04,.04);
+ P(stick,rust,x,Y+3.45,z,.09,2.1,.09);block(x,z,.65,2.5)};
+for(const x of[7.1,64.9])for(const z of[94,106,118])tank(x,z);
+tank(12.9,65);tank(12.9,67);
+// side walls of the big hall: posters, vents, pipes, vines, claw marks
+for(const[x,d]of[[6.08,1],[65.92,-1]]){
+ for(const[y,r,m]of[[3.35,.07,rust],[3.6,.045,steel]]){P(cyl,m,x+d*.14,Y+y,108,r,54,r).rotation.x=Math.PI/2;for(let z=83;z<135;z+=4)P(boxG,dark,x+d*.1,Y+y,z,.2,r*2.6,.08)}
+ for(const[i,z]of[85,97,109,121,131].entries()){P(boxG,dark,x,Y+2.15,z,.05,1.5,1.15);P(boxG,paper,x+d*.03,Y+2.15,z,.02,1.35,1);
+  P(boxG,i%2?redL:hazard,x+d*.045,Y+2.68,z,.02,.18,.9);P(lo,fur,x+d*.045,Y+2.2,z,.02,.24,.22);for(const e of[-1,1]){P(lo,fur,x+d*.045,Y+2.3,z+e*.23,.02,.08,.08);P(boxG,screen,x+d*.07,Y+2.23,z+e*.08,.01,.04,.06)}
+  for(let j=0;j<3;j++)P(boxG,black2,x+d*.045,Y+1.83-j*.12,z,.02,.04,.8-j*.15)}
+ for(const z of[91,115,127]){P(boxG,steel,x,Y+2.6,z,.06,.8,1.2);for(let j=0;j<6;j++)P(boxG,black2,x+d*.04,Y+2.3+j*.12,z,.02,.05,1.05)}
+ for(const z of[83,103,113,133])for(let i=0;i<26;i++)P(lo,i%2?leafA:leafB,x+d*.1,Y+4.4-i*.11,z+Math.sin(i*.8)*.25+(i%3)*.08,.06,.1,.13);
+ for(const z of[100.8,124.6])for(let j=0;j<4;j++)P(boxG,blood,x+d*.01,Y+1.9,z+j*.18,.015,1,.045).rotation.x=.5}
+// lounge planters and greenery by the pillars
+for(const[x,z]of[[13,61.2],[59,61.2],[13,77],[59,67]])plant(x,z,1.3);
+for(const x of[8,64])for(const z of[82,133])plant(x,z,1.5);
+for(const x of[15.5,25.5,46.5,56.5])for(const z of[82,94,106,118,130]){for(const[y,m]of[[1.55,hazard],[1.72,black2],[1.89,hazard]])P(boxG,m,x,Y+y,z,.74,.1,.74)}
+// floor: walkway lines and hazard edging
+for(const x of[34,38])for(let z=82;z<133;z+=2.4)P(boxG,hazard,x,Y+.03,z,.14,.012,1.1);
+for(let x=16;x<57;x+=.8)P(boxG,(x/.8|0)%2?hazard:black2,x,Y+.025,60.6,.8,.012,.22);
+// where the east door used to be: a sealed containment bulkhead
+P(boxG,dark,59.93,Y+1.7,70.5,.08,3.4,3.4);P(boxG,steel,59.87,Y+1.6,70.5,.05,3,2.9);
+for(let i=0;i<12;i++){P(boxG,i%2?hazard:black2,59.83,Y+3.25,69.18+i*.24,.04,.25,.24);P(boxG,i%2?hazard:black2,59.83,Y+.15,69.18+i*.24,.04,.25,.24)}
+for(const z of[69.4,70.5,71.6])P(boxG,dark,59.83,Y+1.65,z,.03,2.8,.08);P(ring,rust,59.8,Y+1.6,70.5,.55,.55,.7).rotation.y=Math.PI/2;
+for(let i=0;i<4;i++)P(boxG,rust,59.8,Y+1.6,70.5,.06,1.15,.07).rotation.x=i*Math.PI/4;
+for(const z of[68.5,72.5]){P(lo,redL,59.85,Y+2.9,z,.12,.12,.12);halo(0xff2010,59.8,Y+2.9,z,1.4,1.4,0,-Math.PI/2,.6)}}
+
 // batch static scenery to keep the headset frame rate up
 {const groups={},keep=new Set(buttons);for(const o of scene.children.slice(mark)){if(!o.isMesh||o.set||keep.has(o))continue;const m=o.material,k=[m.type,m.color.getHex(),m.map?.uuid,m.opacity].join();(groups[k]||(groups[k]=[])).push(o)}
 for(const list of Object.values(groups)){const data={position:[],normal:[],uv:[]};for(const o of list){o.updateMatrix();const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrix);for(const a in data){const q=g.attributes[a].array;for(let i=0;i<q.length;i++)data[a].push(q[i])}g.dispose();scene.remove(o)}
@@ -694,7 +727,7 @@ const showQ=()=>{quests.set(['DAILY QUESTS',...TODAY.map(([k,t,n,r])=>`${q.got[k
 const done=k=>{q[k]=1;showQ()};
 button('CLAIM REWARDS',39.5,-3.5,60.14,0,()=>{let sum=0;for(const[k,t,n,r]of TODAY)if(!q.got[k]&&prog(k)>=n){q.got[k]=1;sum+=r;q.xp++}
  if(!q.bonus&&TODAY.every(a=>q.got[a[0]])){q.bonus=1;sum+=50}if(sum){bag.scrap+=sum;keep();say(`+${sum} scrap!`,4)}else say('Nothing to claim yet');showQ()},'#164').scale.setScalar(2);showQ();
-const doors=[[12,70.5,12.35,68.6,1.571],[60,70.5,59.65,68.6,-1.571]].map(([x,z,bx,bz,ry])=>{const d=slab(x-.15,x+.15,z-1.5,z+1.5,Y,.5,mat(0x8a6a12));d.open=false;
+const doors=[[12,70.5,12.35,68.6,1.571]].map(([x,z,bx,bz,ry])=>{const d=slab(x-.15,x+.15,z-1.5,z+1.5,Y,.5,mat(0x8a6a12));d.open=false;
  button('OPEN',bx,Y+1,bz,ry,()=>{d.open=!d.open;d.open?solids.splice(solids.indexOf(d.c),1):solids.push(d.c);if(d.open)done('door');if(ac)tone(70,45,ac.currentTime,1.2,.5,ac.destination,'sawtooth')},'#0a7a2a');return d});
 // ---- staff only room: the door opens for MOD and OWNER only ----
 {const wm=basic(0x1a1c1f),W=(x0,x1,z0,z1,y0=0,y1=4.5)=>slab(x0,x1,z0,z1,Y+y0,Y+y1,wm);
@@ -757,16 +790,16 @@ act('CLEAR',6,()=>{typed='';note='Cleared'},'#333');
 cap('LOGIN',PCX+.84,-3.29,.24,()=>{const code=typed;typed='';note='Checking...';login(code).then(r=>{note=r?'Logged in as '+ROLE[r]:'Wrong code';drawPC()}).catch(()=>note='Login needs the https page')},'#5a2a80');
 let pcWait=0;
 function computer(dt){if((pcWait-=dt)>0)return;if(Math.hypot(H.x-PCX,H.z-PCZ)<9){pcWait=.25;drawPC()}else pcWait=1}
-function bunker(dt){if(mode=='lobby'){if(H.x<4.5){mode='explore';alive=0;go(16.5,-4,55.5);say('The mines',3)}else if(H.x>67.5)startInfection()}
+function bunker(dt){if(mode=='lobby'){if(H.x<4.5){mode='explore';alive=0;go(16.5,-4,55.5);say('The mines',3)}}
  for(const d of doors)d.o.position.y+=((d.open?3.7:-1.75)-d.o.position.y)*Math.min(1,dt*3);}
 
-// ---- rounds, voice, loot, mining, vault, outfits ----
+// ---- rounds, voice, loot, mining, outfits ----
 const MAPS=[['HALLS',[10.5,0,16.5]],['OFFICES',[37.5,0,16.5]],['TUNNELS',[16.5,-4,55.5]]],TYPES=[['HOLLOW',1,1,1],['CRAWLER',1.35,1,.6],['BRUTE',.75,1.45,1.45]];
 let vote=0,kind2=0,round=null,lastRound=0,mic=null;
 const bag={scrap:0,loot:0,card:0,pick:1,own:[0]};try{Object.assign(bag,JSON.parse(localStorage.getItem('echoape-bag')))}catch(e){}
 const keep=()=>{try{localStorage.setItem('echoape-bag',JSON.stringify(bag))}catch(e){}};
 const status2=sign(['ROUND'],4,1.6,17.6,-1.1,60.1,0,'#ffd36b'),purse=sign(['BAG'],3,1,23.95,-2.3,77.15,1.5708,'#8affc8');purse.scale.setScalar(.35);
-const show=()=>{const n=MAPS.map((m,i)=>(i==vote?1:0)+Object.values(others).filter(o=>o.d.vt==i).length);status2.set(['VOTE: '+MAPS.map((m,i)=>m[0]+' '+n[i]).join('  '),'Your vote: '+MAPS[vote][0],'Monster: '+TYPES[kind2][0],'Survive 2 minutes']);purse.set([`Scrap ${bag.scrap}   Loot ${bag.loot}`,`Keycard: ${bag.card?'yes':'no'}   Pickaxe Lv ${bag.pick}`]);return n};
+const show=()=>{const n=MAPS.map((m,i)=>(i==vote?1:0)+Object.values(others).filter(o=>o.d.vt==i).length);status2.set(['VOTE: '+MAPS.map((m,i)=>m[0]+' '+n[i]).join('  '),'Your vote: '+MAPS[vote][0],'Monster: '+TYPES[kind2][0],'Survive 2 minutes']);purse.set([`Scrap ${bag.scrap}   Loot ${bag.loot}`,`Pickaxe Lv ${bag.pick}`]);return n};
 MAPS.forEach(([n],i)=>button(n,14+i*1.4,-2.6,60.1,0,()=>{vote=i;show()},'#246').scale.setScalar(1.8));
 button('MONSTER',14.7,-3.1,60.1,0,()=>{kind2=(kind2+1)%3;show()},'#822').scale.setScalar(1.8);
 button('START',17.5,-3.1,60.1,0,()=>{const n=show();startRound(Math.random()*1e9|0,n.indexOf(Math.max(...n)),kind2,120)},'#164').scale.setScalar(1.8);
@@ -836,14 +869,9 @@ let grind=0;const cog=new THREE.Group();cog.position.set(24.02,-2.5,76.2);scene.
 part(ring,orange,0,0,0,.24,.24,.6,cog).rotation.y=Math.PI/2;for(let i=0;i<6;i++)part(boxG,orange,0,0,0,.03,.58,.05,cog).rotation.x=i*.524;
 button('RECYCLE',23.98,-3.4,76.6,1.5708,()=>{if(!bag.loot)return say('Nothing to recycle. Go mine some ore');const got=bag.loot*5;bag.scrap+=got;say(`Recycled ${bag.loot} loot into ${got} scrap`,4);bag.loot=0;grind=2.5;burst(v(24.2,-2.5,76.2),30,gold);if(ac)tone(90,300,ac.currentTime,2,.3,ac.destination,'sawtooth');keep();show()},'#164').scale.setScalar(1.8);
 button('UPGRADE PICK',23.92,-3.15,75.2,1.5708,()=>{const c=bag.pick*30;if(bag.scrap<c)return say(`Need ${c} scrap`);bag.scrap-=c;bag.pick++;keep();show()},'#530').scale.setScalar(1.8);
-// keycard vault under the west catwalk
-for(const z of[64,68])slab(12,15,z-.1,z+.1,Y,Y+2.1,dark);
-const vault=slab(14.8,15,64.1,67.9,Y,Y+2.1,mat(0xb8902a));
-button('KEYCARD',15.15,Y+1,68.5,1.571,()=>{if(!vault.o.visible)return;if(!bag.card)return say('Find the keycard out in the base');vault.o.visible=false;solids.splice(solids.indexOf(vault.c),1);bag.card=0;bag.scrap+=100;keep();show();say('Vault opened: +100 scrap',4)},'#861');
-for(let i=0;i<12;i++)P(boxG,mat(0xe0b030),12.6+(i%3)*.4,Y+.1+(i/6|0)*.16,65+(i%6/3|0)*.9,.32,.14,.6);
-// loot, one keycard, and ore to punch
-const pickups=Array.from({length:19},(_,i)=>{const ore=i>12,m=new THREE.Mesh(ore?new THREE.DodecahedronGeometry(.45):new THREE.OctahedronGeometry(.18),basic(i==0?0xffd21a:ore?0x9a5cff:0x35e0ff));
- const p=v(4.5+(i-13)*2.4,-3.5,55.5);if(ore)m.position.copy(p);scene.add(m);return{m,ore,card:i==0,hp:3,wait:0,last:0}});
+// loot and ore to punch
+const pickups=Array.from({length:19},(_,i)=>{const ore=i>12,m=new THREE.Mesh(ore?new THREE.DodecahedronGeometry(.45):new THREE.OctahedronGeometry(.18),basic(ore?0x9a5cff:0x35e0ff));
+ const p=v(4.5+(i-13)*2.4,-3.5,55.5);if(ore)m.position.copy(p);scene.add(m);return{m,ore,hp:3,wait:0,last:0}});
 const pickM=new THREE.MeshLambertMaterial({color:0x9aa2a8}),woodM=mat(0x7a4a25);
 function makePick(){const g=new THREE.Group();part(stick,woodM,0,.25,0,.03,.65,.03,g);part(boxG,pickM,0,.55,0,.07,.08,.14,g);
  for(const d of[-1,1])part(spike,pickM,0,.53,d*.18,.035,.24,.035,g).rotation.x=d*1.75;return g}
@@ -863,7 +891,7 @@ function gather(dt,t){holdPick(dt);const pts=[H,...hands.filter(h=>h.pos).map(h=
  for(const p of pickups){if(!p.ore&&!p.placed){p.m.position.copy(centre(spot()));p.m.position.y-=.4;p.placed=1}
   if((p.wait-=dt)>0)continue;p.m.visible=true;p.m.rotation.y+=dt;
   if(!tapped.delete(p)&&!pts.some(a=>a.distanceTo(p.m.position)<(p.ore?.9:.8))||t-p.last<.7)continue;p.last=t;if(p.ore)swing=1;
-  if(p.ore){burst(p.m.position,6,p.m.material);if(--p.hp>0)continue;p.hp=3;const got=bag.pick*(bag.lucky?2:1);bag.loot+=got;say(`Mined ${got} loot`)}else if(p.card){bag.card=1;say('Keycard found! Take it to the vault',4)}else{bag.loot++;say('Loot +1. Recycle it in the lobby')}
+  if(p.ore){burst(p.m.position,6,p.m.material);if(--p.hp>0)continue;p.hp=3;const got=bag.pick*(bag.lucky?2:1);bag.loot+=got;say(`Mined ${got} loot`)}else{bag.loot++;say('Loot +1. Recycle it in the lobby')}
   p.m.visible=false;p.wait=60;keep();show()}}
 // positional voice chat
 const micBtn=button('MIC: OFF',39,-2.6,65.74,0,async()=>{try{sound();if(mic){const t=mic.getAudioTracks()[0];t.enabled=!t.enabled;micBtn.set([t.enabled?'MIC: ON':'MIC: OFF']);say(t.enabled?'Mic on':'Mic muted')}else{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});micBtn.set(['MIC: ON']);say('Mic on')}}catch(e){say('Microphone blocked or unavailable',4)}},'#046');micBtn.scale.setScalar(2.4);
