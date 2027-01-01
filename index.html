@@ -664,6 +664,7 @@ const d=slab(35.2,36.8,129.92,130.08,Y,Y+2.8,mat(0x8d9194)),knob=P(low,black,36.
 sign(['Staff Only'],2.4,.5,36,Y+3.35,129.83,Math.PI,'#8affd8','#1a1c1f');
 const use=()=>{if(!myRole)return say('Staff Only: moderators and owners',4);open=!open;d.o.visible=knob.visible=!open;open?solids.splice(solids.indexOf(d.c),1):solids.push(d.c);if(ac)tone(70,45,ac.currentTime,1.2,.5,ac.destination,'sawtooth')};
 button('STAFF',34.7,Y+1.2,129.83,Math.PI,use,'#444');button('STAFF',34.7,Y+1.2,130.17,0,use,'#444');
+button('MOD PANEL',36,Y+1.4,134.7,Math.PI,()=>{if(!myRole)return say('Moderators and owners only');showPanel(!MD.open)},'#5a2a80').scale.setScalar(2.5);
 sign(['STAFF ROOM'],3,.7,36,Y+2.6,134.9,Math.PI,'#ffd21a')}
 // ---- moderators: only fingerprints of the codes are stored here, never the codes ----
 const ROLE_HASH={'bb12ab5537d32e27d7b592c00397a981e6d237274e08b699d60cefea8c3319ee':2,'4b3866836ce0fcd89f02cff6e7c20cb45d32ec5cae64c97a3edff11e51b3cbfe':1,'108b53b26bcf15f26cca2c99dcceda9fe9e87f95f514cc78b4f0322674e528d7':1,'b5af8a11cb0ad2c10cf66df89b6f633501c8f9c1ac4639e183748ed17defd216':1,'469b315e73a683e6003c53bb297f098c490a8217e24b1c65562ab4f8863f6f60':1,'8a23f208e998006e3e716b61a3e619233660b0849a0e251f47f54969a43ab276':1},ROLE=['','MOD','OWNER'];
@@ -1293,19 +1294,20 @@ function showPanel(on){MD.open=on&&!!myRole;if(MD.open){const h=headPos(),f=v(0,
  for(const o of MD.btns){o.visible=MD.open;const j=buttons.indexOf(o);if(MD.open&&j<0)buttons.push(o);if(!MD.open&&j>=0)buttons.splice(j,1)}}
 function equip(k){if(MD.held)scene.remove(MD.held);MD.item=MD.item==k?'':k;MD.held=null;if(!MD.item)return say('Put away');
  const g=MD.held=new THREE.Group();scene.add(g);const P2=(m,x,y,z,a,b,c)=>part(boxG,m,x,y,z,a,b,c,g);
- if(k=='rpg'){P2(mat(0x3d5a2a),0,0,-.1,.1,.1,.7);P2(mat(0xb02020),0,0,-.5,.14,.14,.14)}else{P2(mat(0x6a4020),0,.1,0,.05,.55,.05);P2(mat(0xc01818),0,.42,0,.2,.2,.36)}
- say(k=='rpg'?'RPG ready':'Ban hammer ready')}
+ if(k=='rpg'){P2(mat(0x3d5a2a),0,0,-.1,.1,.1,.7);P2(mat(0xb02020),0,0,-.5,.14,.14,.14)}else{P2(mat(0x6a4020),0,.1,0,.05,.55,.05);P2(mat(k=='kick'?0x1870c0:0xc01818),0,.42,0,.2,.2,.36)}
+ say({rpg:'RPG',ham:'Ban hammer',kick:'Kick hammer'}[k]+' ready')}
 function fly(on){MD.fly=on;vel.set(0,0,0);if(!on){const h=headPos();if(!open(Math.floor(h.x/S),Math.floor(h.z/S)))toLobby();settle()}}
 panel('FLY',0,()=>{fly(!MD.fly);say('Fly '+(MD.fly?'on':'off'))},'#146');
 panel('SPEED BOOST',1,()=>{MD.fast=!MD.fast;say('Speed boost '+(MD.fast?'on':'off'))},'#164');
 panel('RPG',2,()=>equip('rpg'),'#a05a00');
 panel('BAN HAMMER',3,()=>equip('ham'),'#700');
-panel('CLOSE',4,()=>showPanel(false),'#333');
+panel('KICK HAMMER',4,()=>equip('kick'),'#146a6a');
+panel('CLOSE',5,()=>showPanel(false),'#333');
 function useItem(){if(!myRole||!MD.item)return;const h=headPos(),f=v(0,0,-1).applyQuaternion(headQuat());
  if(MD.item=='rpg'){if(MD.rockets.length>5)return;const o=part(boxG,basic(0xff8020),h.x,h.y-.15,h.z,.12,.12,.12,scene);MD.rockets.push({o,d:f,t:0});if(ac)tone(200,60,ac.currentTime,.4,.4,ac.destination,'sawtooth');return}
  let best=null,bd=3.5;for(const[id,o]of Object.entries(others)){const d=v(o.d.p[0],o.d.p[1],o.d.p[2]).sub(h),l=d.length();if(l<bd&&d.normalize().dot(f)>.5){best=[id,o];bd=l}}
  if(ac)tone(120,40,ac.currentTime,.2,.5,ac.destination,'square');if(!best)return say('Swing! Nobody in reach');
- const[id,o]=best,cmd=myRole>=2?'ban':'kick';if(id=='host')return say('The room host cannot be removed',4);if((o.role|0)>=myRole)return say('You cannot remove them');
+ const[id,o]=best,cmd=MD.item=='kick'?'kick':'ban';if(cmd=='ban'&&myRole<2)return say('Only the owner can ban');if(id=='host')return say('The room host cannot be removed',4);if((o.role|0)>=myRole)return say('You cannot remove them');
  if(isHost)order(cmd,id,myRole);else for(const c of conns)if(c.open)c.send({cmd,to:id});say((cmd=='ban'?'Banned ':'Kicked ')+who(o))}
 const ui=(t,css,fn)=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='display:none;position:fixed;right:12px;padding:12px 18px;z-index:5;'+css;b.onclick=()=>{fn();b.blur()};document.body.appendChild(b);return b};
 const modBtn=ui('MOD','top:calc(60px + env(safe-area-inset-top))',()=>showPanel(!MD.open)),useBtn=ui('USE','bottom:calc(24px + env(safe-area-inset-bottom))',useItem);
