@@ -161,7 +161,7 @@ prop('wood',50,.35,69,1.4,.1,1.4,1);prop('black',50,0,69,.2,.35,.2);
 for(let i=0;i<7;i++)prop('black',21,0,63+i*1.8,.6,.55,.6,1);
 prop('wood',27,0,76.5,2,.7,.8,1);prop('black',27,.7,76.8,1.5,.9,.1);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.05,120),rig=new THREE.Group();
-rig.add(camera);scene.add(rig);camera.position.y=1.6;camera.rotation.order='YXZ';rig.position.set(36,-1.8,75.5);
+rig.add(camera);scene.add(rig);camera.position.y=1.6;camera.rotation.order='YXZ';rig.position.set(36,-4,75.5);
 const U={head:{value:v(0,0,0)},dir:{value:v(0,0,-1)},fl:{value:1}};
 for(const k in buckets){const B=buckets[k],g=new THREE.BufferGeometry();
  [['position',B.p,3],['uv',B.u,2],['l',B.l,2]].forEach(([n,a,s])=>g.setAttribute(n,new THREE.Float32BufferAttribute(a,s)));
@@ -265,7 +265,7 @@ function gorilla(dt){if(needsCalibrate&&!calibrate())return;
  if(grounded&&!planted){const f=Math.exp(-6*dt);vel.x*=f;vel.z*=f}
  // momentum: remember how fast your hands moved you, then launch on release
  if(planted){hist.push(rig.position.clone().sub(before).divideScalar(dt));if(hist.length>6)hist.shift()}
- else if(wasPlanted&&hist.length){vel.set(0,0,0);for(const a of hist)vel.add(a);vel.divideScalar(hist.length);if(vel.length()>1.2)vel.multiplyScalar(JUMP_BOOST);vel.clampLength(0,MAX_SPEED);hist=[]}
+ else if(wasPlanted&&hist.length){vel.set(0,0,0);for(const a of hist)vel.add(a);vel.divideScalar(hist.length);if(vel.length()>1.2)vel.multiplyScalar(JUMP_BOOST*(bag.boots?1.25:1));vel.clampLength(0,MAX_SPEED);hist=[]}
  wasPlanted=planted>0;
  // hands slide down walls unless you hold grip
  for(const h of hands)if(h.touching&&h.normal.y<.5&&!h.src?.gamepad?.buttons[1]?.pressed)h.anchor.y-=1.1*dt;
@@ -275,10 +275,10 @@ const mat=c=>new THREE.MeshLambertMaterial({color:c});
 function part(g,m,x,y,z,sx,sy,sz,par){const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);par.add(o);return o}
 const ball=new THREE.SphereGeometry(1,14,10),stick=new THREE.CylinderGeometry(1,.7,1,8),spike=new THREE.ConeGeometry(1,1,6);
 
-const LOBBY=[36,-1.8,75.5];
+const LOBBY=[36,-4,75.5];
 let mode='lobby',alive=0,best=0,started=false,room=1,turnDeg=30,muted=false,playing=false;
 function go(x,y,z){const h=headPos();rig.position.x+=x-h.x;rig.position.z+=z-h.z;rig.position.y=y-heightOffset;settle()}
-function toLobby(){const was=mode;mode='lobby';alive=0;resetSpawn();go(...LOBBY);if(was=='monster')dress()}
+function toLobby(){const was=mode;mode='lobby';alive=0;go(...LOBBY);if(was=='monster')dress()}
 function path(a,b){const q=[b],from={[b]:b};for(let i=0;i<q.length;i++){const[x,z]=q[i];if(x==a[0]&&z==a[1])return from[a];
  for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=[x+dx,z+dz];if(!from[n]&&'#px'.indexOf(at(...n))<0){from[n]=q[i];q.push(n)}}}return null}
 const cell=p=>[Math.floor(p.x/S),Math.floor(p.z/S)],safe=p=>'px'.includes(at(...cell(p)));
@@ -352,7 +352,7 @@ function hollow(parent){const root=new THREE.Group(),head=new THREE.Group(),body
  part(stick,handle,0,.25,0,.026,1.5,.026,scythe);for(const y of[-.08,.08,.92])part(stick,socket,0,y,0,.036,.06,.036,scythe);
  part(bladeG,steel,0,.98,0,1,1,1,scythe).rotation.y=Math.PI/2;part(bladeG,blood,.004,.975,-.16,.72,.6,1,scythe).rotation.y=Math.PI/2;
  for(let i=0;i<3;i++)part(low,blood,0,.86-i*.07-(i==2?.05:0),-.5+i*.09,.012,.035-i*.006,.012,scythe);
- return{root,head,body,arms,eyes:[],evil:true}}
+ return{root,head,body,arms,eyes:[],evil:true,scythe}}
 
 const blush=mat(0xc4706a),cloth=mat(0xcfc6b0),scratch=mat(0x7a1010);
 // the silverback ape: head and body meshes, coloured by fur / skin / silver
@@ -388,8 +388,34 @@ function drop(m){m.root.parent.remove(m.root);for(const a of m.arms)a.arm.geomet
 // ---- mirror: a copy of each monkey in an alcove, flipped through the glass ----
 const mirror=new THREE.Group();mirror.scale.z=-1;mirror.position.z=156;scene.add(mirror);
 const glass=new THREE.Mesh(new THREE.PlaneGeometry(12,3),new THREE.MeshBasicMaterial({color:0x99bbd0,transparent:true,opacity:.09,depthWrite:false}));glass.position.set(36,-2.5,78);glass.rotation.y=Math.PI;scene.add(glass);mirror.visible=glass.visible=false;
+// [name, catches needed, ability, cooldown seconds]
+const MONSTERS=[['HOLLOW',0,'SCENT',15],['CRAWLER',20,'POUNCE',6],['BRUTE',40,'SLAM',12],['STALKER',60,'VANISH',20],['WRAITH',80,'BLINK',14],['WENDIGO',100,'ROAR',22]];
+let kin=0;try{kin=+localStorage.getItem('echoape-kin')||0}catch(e){}if(!MONSTERS[kin])kin=0;
+// turn the basic Hollow body into one of the other monsters
+function morph(m,k){if(!k)return m;const flat1=(c,o)=>new THREE.MeshBasicMaterial({color:c,...o});
+ const skin=k==4?flat1(0x9fd8ff,{transparent:true,opacity:.5}):mat([0,0x5c7a32,0x7a5a46,0x16141c,0,0xb8a88c][k]),eye=flat1([0,0x9dff20,0xffa000,0xffffff,0x30e0ff,0xff1000][k]),horn=mat(0xd8ceb0),claw=mat(0x2a1a10);
+ m.root.traverse(o=>{if(o.material==pale||o.material==rot)o.material=skin;else if(o.material==eyeGlow)o.material=eye});
+ if(m.scythe)m.scythe.visible=k==4;
+ const H2=m.head,B=m.body,thick=t=>{for(const a of m.arms)a.arm.userData.thin=t};
+ const both=f=>{f(-1);f(1)};
+ if(k==1){H2.scale.set(1.15,.8,1.15);B.scale.set(1.2,.65,1.3);thick(.5);
+  both(d=>{for(let i=0;i<3;i++){part(low,eye,d*(.04+i*.045),.11-i*.012,-.15,.017,.017,.01,H2);part(stick,skin,d*.3,-.42-i*.12,.08,.028,.42,.028,B).rotation.z=d*(1.9-i*.35);part(spike,claw,d*.48,-.6-i*.14,.08,.03,.22,.03,B).rotation.x=Math.PI}
+   part(spike,horn,d*.05,-.25,-.18,.02,.14,.02,H2).rotation.x=Math.PI})}
+ if(k==2){H2.scale.setScalar(1.15);B.scale.set(1.75,1.15,1.6);thick(1.7);const rock=mat(0x57504c);
+  both(d=>{part(spike,horn,d*.22,.19,-.02,.07,.32,.07,H2).rotation.z=-d*.9;part(spike,horn,d*.08,-.18,-.19,.025,.14,.025,H2);part(low,rock,d*.25,-.24,.04,.17,.15,.17,B);part(spike,horn,d*.28,-.08,.04,.05,.18,.05,B).rotation.z=-d*.4})}
+ if(k==3){H2.scale.set(.85,1.35,.85);B.scale.set(.75,1.35,.75);thick(.45);
+  for(let i=0;i<7;i++)part(spike,skin,0,-.25-i*.08,.25,.03,.3-i*.02,.03,B).rotation.x=1.1;
+  both(d=>{part(spike,skin,d*.12,.27,0,.035,.34,.035,H2).rotation.z=-d*.25;part(low,eye,d*.075,.03,-.2,.055,.009,.008,H2)})}
+ if(k==4){B.scale.set(1.1,1.2,1.1);thick(.55);const hood=mat(0x1a2638);
+  part(spike,hood,0,.2,.07,.27,.44,.27,H2);part(low,hood,0,.01,.09,.22,.22,.17,H2);
+  for(let i=0;i<9;i++){const a=i*.7;part(spike,skin,Math.cos(a)*.15,-.78-(i%3)*.07,Math.sin(a)*.12,.06,.5,.04,B).rotation.x=Math.PI}}
+ if(k==5){H2.scale.setScalar(1.25);B.scale.set(1.35,1.3,1.25);thick(1.1);const fur=mat(0x2e241c),bone2=mat(0xe8e0c8);
+  part(low,bone2,0,-.07,-.2,.1,.09,.17,H2);
+  both(d=>{part(stick,horn,d*.17,.33,0,.028,.42,.028,H2).rotation.z=-d*.55;for(let i=0;i<3;i++)part(stick,horn,d*(.24+i*.08),.34+i*.1,0,.016,.2,.016,H2).rotation.z=d*.35;part(low,eye,d*.075,.035,-.2,.035,.035,.02,H2)});
+  for(let i=0;i<14;i++){const a=i*.449;part(spike,fur,Math.cos(a)*.22,-.3,Math.sin(a)*.15+.04,.07,.24,.07,B).rotation.z=Math.cos(a)*1.3+3.14}}
+ return m}
 let me,meM;const others={};
-function dress(){if(me){drop(me);drop(meM)}const evil=mode=='monster';me=monkey(look,scene,evil);meM=monkey(look,mirror,evil);me.head.visible=false}dress();
+function dress(){if(me){drop(me);drop(meM)}const evil=mode=='monster';me=monkey(look,scene,evil);meM=monkey(look,mirror,evil);if(evil){morph(me,kin);morph(meM,kin)}me.head.visible=false}dress();
 
 // ---- signs, portals, shop, terminal, leaderboard ----
 sign(['ECHO APE RESEARCH FACILITY'],10,1.2,36,-.5,60.05,0,'#ffd36b');
@@ -427,17 +453,22 @@ for(const[x,rail]of[[13.5,15],[58.5,57]]){P(boxG,beam,x,Y+2.15,69,3,.1,18);solid
  for(const z of[63,75]){P(stick,dark,rail,Y+1.1,z,.12,2.2,.12);block(rail,z,.15,2)}}
 // ---- winter lobby ----
 const lit=c=>basic(c),snowM=mat(0xe8eef4),plaster=mat(0xb8b0a4),redW=mat(0xb01c20),green=mat(0x1e5a2a),bulbs=[0xff3030,0x30ff50,0x3080ff,0xffb020,0xe040ff].map(lit);
+const paint=(base,draw,rx=1,ry=1)=>{const t=tex(base,draw);t.repeat.set(rx,ry);return new THREE.MeshLambertMaterial({map:t})};
+const cracks=g=>{g.strokeStyle='rgba(70,60,48,.35)';g.lineWidth=1.5;for(let i=0;i<7;i++){let x=R()*256,y=R()*256;g.beginPath();g.moveTo(x,y);for(let j=0;j<5;j++){x+=R()*30-15;y+=R()*30;g.lineTo(x,y)}g.stroke()}};
+const planks=g=>{for(let y=0;y<256;y+=42){g.fillStyle='rgba(30,15,5,.55)';g.fillRect(0,y,256,4);for(let i=0;i<7;i++){g.fillStyle='rgba(40,20,8,.25)';g.fillRect(R()*200,y+8+R()*28,30+R()*60,2)}g.fillStyle='#2a1a0c';g.fillRect(10,y+18,6,6);g.fillRect(240,y+18,6,6)}};
+const tiles4=g=>{cracks(g);grid(4,'rgba(55,45,35,.45)',3)(g);for(let i=0;i<500;i++){g.fillStyle=`rgba(240,245,255,${R()*.35})`;const x=R()*256,y=R()*256;g.fillRect(x,y,2+R()*5,2+R()*3)}};
+const woodT=paint('#8a6238',planks),floorA=paint('#8f877a',tiles4,8.5,4.5),floorB=paint('#8f877a',tiles4,15,14),drift=mat(0xa49e92);
 // packed-snow floor and light walls
-P(boxG,mat(0xbdb4a4),36,Y+.005,69,34,.01,18);P(boxG,plaster,36,Y+2,60.02,36,4,.02);
+P(boxG,floorA,36,Y+.005,69,34,.01,18);P(boxG,plaster,36,Y+2,60.02,36,4,.02);
 for(const[x,z,r]of[[20,62,.9],[52,63,1.1],[25,75.5,.7],[47,75,.8],[20,72,.6]])P(low,snowM,x,Y,z,r,r*.55,r);
 // warm plaster room: ceiling, beams, pillars, square lamps
-const warm=mat(0xd0c4b0),glowW=basic(0xffe8c0),slush=mat(0x9a9284),frost=basic(0xcfe8ff,{transparent:true,opacity:.35,depthWrite:false});
-P(boxG,warm,36,.52,69,34,.04,18);
-for(const z of[65.5,73])P(boxG,warm,36,.25,z,34,.5,.55);
+const lid=basic(0x8f877a),beamC=basic(0xa79e90),warm=paint('#d0c4b0',cracks),glowW=basic(0xffe8c0),slush=mat(0x9a9284),frost=basic(0xcfe8ff,{transparent:true,opacity:.35,depthWrite:false});
+P(boxG,lid,36,.52,69,34,.04,18);
+for(const z of[65.5,73])P(boxG,beamC,36,.25,z,34,.5,.55);
 for(const x of[25.5,46.5])for(const z of[65.5,73]){P(boxG,warm,x,Y+2.25,z,.7,4.5,.7);P(boxG,dark,x,Y+.1,z,.76,.2,.76);block(x,z,.35,4.5);
  P(ring,green,x,Y+2.6,z+.38,.32,.32,.6);P(low,redW,x,Y+2.95,z+.42,.14,.08,.05)}
 for(const x of[22,31,41,50])for(const z of[63,69.5]){P(boxG,dark,x,.49,z,1.3,.04,1.3);P(boxG,glowW,x,.46,z,1.1,.04,1.1);halo(0xffc878,x,.4,z,4,4,1.571,0,.55)}
-for(let i=0;i<70;i++){const r=.3+R()*1.1;P(brim,i%3?slush:snowM,22+R()*28,Y+.012+i*.0001,61+R()*15,r,.004,r*(.4+R()*.6)).rotation.y=R()*3}
+for(let i=0;i<70;i++){const r=.3+R()*1.1;P(brim,i%3?slush:drift,22+R()*28,Y+.012+i*.0001,61+R()*15,r,.004,r*(.4+R()*.6)).rotation.y=R()*3}
 // frosted windows with icicles
 for(const x of[32,40]){P(boxG,dark,x,Y+1.9,60.04,2.7,1.9,.03);P(boxG,frost,x,Y+1.9,60.07,2.5,1.7,.02);
  for(let i=0;i<14;i++)P(spike,snowM,x-1.25+i*.19,Y+2.75-.1-(i%3)*.05,60.1,.04,.25+(i%3)*.12,.03).rotation.x=Math.PI}
@@ -516,14 +547,41 @@ const UPY=Y+2.2,steel3=mat(0x59646b);
 const slab=(x0,x1,z0,z1,y0,y1,m)=>{const o=P(boxG,m,(x0+x1)/2,(y0+y1)/2,(z0+z1)/2,x1-x0,y1-y0,z1-z0),c=[x0,x1,z0,z1,y0,y1];solids.push(c);return{o,c}};
 
 // ---- the rest of the big lobby: same floor, walls, ceiling, pillars and lights ----
-{P(boxG,mat(0xbdb4a4),36,Y+.006,106.5,60,.01,57);P(boxG,warm,36,.52,106.5,60,.04,57);
+{P(boxG,floorB,36,Y+.006,106.5,60,.01,57);P(boxG,lid,36,.52,106.5,60,.04,57);
 for(const[x,z,w,ry]of[[6.03,108,54,1.571],[65.97,108,54,-1.571],[36,134.97,60,3.142]]){P(flat,plaster,x,Y+2.25,z,w,4.5,1).rotation.y=ry}
-for(const z of[82,94,106,118,130]){P(boxG,warm,36,.25,z,60,.5,.55);for(const x of[15.5,25.5,46.5,56.5]){P(boxG,warm,x,Y+2.25,z,.7,4.5,.7);P(boxG,dark,x,Y+.1,z,.76,.2,.76);block(x,z,.35,4.5);P(ring,green,x,Y+2.6,z-.38,.32,.32,.6);P(low,redW,x,Y+2.95,z-.42,.14,.08,.05)}}
+for(const z of[82,94,106,118,130]){P(boxG,beamC,36,.25,z,60,.5,.55);for(const x of[15.5,25.5,46.5,56.5]){P(boxG,warm,x,Y+2.25,z,.7,4.5,.7);P(boxG,dark,x,Y+.1,z,.76,.2,.76);block(x,z,.35,4.5);P(ring,green,x,Y+2.6,z-.38,.32,.32,.6);P(low,redW,x,Y+2.95,z-.42,.14,.08,.05)}}
 for(const x of[10,22,31,41,50,62])for(const z of[87,100,112,124]){P(boxG,dark,x,.49,z,1.3,.04,1.3);P(boxG,glowW,x,.46,z,1.1,.04,1.1);halo(0xffc878,x,.4,z,4,4,1.571,0,.55)}
 for(const z of[85,91,97,103,109,115,121,127])for(let i=0;i<64;i++){const x=8+i*.88,y=-.15-Math.sin((i%8)/8*Math.PI)*.4;P(low,bulbs[i%5],x,y-.08,z,.06,.09,.06);P(boxG,dark,x,y+.02,z,.9,.012,.012)}
-for(let i=0;i<270;i++){const r=.3+R()*1.1;P(brim,i%3?slush:snowM,9+R()*54,Y+.012+i*.00003,80+R()*53,r,.004,r*(.4+R()*.6)).rotation.y=R()*3}
-// rear rail for the spawn deck
-slab(30,42,77.8,78,UPY,.5,steel3)}
+for(let i=0;i<270;i++){const r=.3+R()*1.1;P(brim,i%3?slush:drift,9+R()*54,Y+.012+i*.00003,80+R()*53,r,.004,r*(.4+R()*.6)).rotation.y=R()*3}
+}
+
+// ---- details, climbing course and market stall: everything mirrored about x=36 ----
+{const trim=paint('#6a4626',planks),leaf=mat(0x1e5a2a);
+for(const x of[6.12,65.88]){P(boxG,trim,x,Y+.55,108,.12,1.1,54);P(boxG,dark,x,Y+1.13,108,.16,.07,54)}
+P(boxG,trim,36,Y+.55,134.88,60,1.1,.12);
+for(const x of[15.5,25.5,46.5,56.5]){for(const z of[82,94,106,118,130]){P(boxG,beamC,x,Y+4.35,z,.95,.3,.95);P(boxG,trim,x,Y+.55,z,.8,.7,.8)}
+ for(let z=82;z<130;z+=.5){const k=((z-82)%12)/12;P(low,leaf,x,Y+4.1-Math.sin(k*Math.PI)*.55,z,.13,.13,.3);if((z*2)%5==0)P(low,bulbs[(z*2|0)%5],x,Y+3.98-Math.sin(k*Math.PI)*.55,z,.05,.05,.05)}}
+// benches, barrels and rugs in matching pairs
+for(const side of[-1,1])for(const z of[88,100,112,124]){const x=36+side*27.5;
+ P(boxG,woodT,x,Y+.45,z,.8,.12,2.4);P(boxG,woodT,x+side*.4,Y+.85,z,.1,.6,2.4);for(const d of[-1,1])P(boxG,dark,x,Y+.2,z+d,.7,.4,.12);block(x,z,.5,.5);
+ P(brim,woodT,x,Y+.55,z+3,.45,1.1,.45);for(const y of[.2,.9])P(brim,dark,x,Y+y,z+3,.47,.08,.47);block(x,z+3,.45,1.1)}
+for(const z of[85,100,130]){P(boxG,redW,36,Y+.018,z,6,.01,3);P(boxG,mat(0xc8a040),36,Y+.022,z,5.4,.01,2.4);P(boxG,redW,36,Y+.026,z,5,.01,2)}
+// climbing course: steps up, sky bridge, steps down, monkey bars
+const deck=(x,z,h,w=2,d=2)=>{slab(x-w/2,x+w/2,z-d/2,z+d/2,Y+h-.2,Y+h,woodT);P(boxG,lit(0xffb020),x,Y+h-.1,z-d/2-.01,w,.05,.02);for(const a of[-1,1])for(const b of[-1,1])P(stick,dark,x+a*(w/2-.1),Y+(h-.2)/2,z+b*(d/2-.1),.07,h-.2,.07)};
+for(const side of[-1,1]){const x=36+side*5;deck(x,110,.9);deck(x,114,1.8);deck(x,118,2.8);deck(x,122,1.8);deck(x,126,.9)}
+slab(32,40,117.5,118.5,Y+2.6,Y+2.8,woodT);
+for(const z of[112,114,116,120,122,124]){P(cyl,beam,36,Y+3.3,z,.06,8,.06).rotation.z=Math.PI/2;slab(32,40,z-.06,z+.06,Y+3.24,Y+3.36,beam)}
+for(const x of[32,40])for(const z of[112,124])P(stick,dark,x,Y+1.65,z,.1,3.3,.1);
+// market stall
+for(const[i,c]of[[0,0xb01c20],[1,0x1e5a2a],[2,0x1f5fbf]]){const x=31+i*5;
+ P(boxG,woodT,x,Y+.5,92,2.6,1,.9);P(boxG,dark,x,Y+1.03,92,2.8,.07,1.05);block(x,92,.6,1.1);solids.push([x-1.3,x+1.3,91.55,92.45,Y,Y+1.05]);
+ for(const d of[-1.3,1.3])P(stick,woodT,x+d,Y+1.45,92.4,.08,2.9,.08);
+ for(let k=0;k<7;k++)P(boxG,k%2?snowM:mat(c),x-1.2+k*.4,Y+2.85,91.9,.4,.1,1.5).rotation.x=-.22;
+ halo(0xffd090,x,Y+2.4,91.9,2.4,2.4,1.571,0,.5)}
+// one item on each counter: boots, a gold pick, a battery
+for(const d of[-1,1]){P(boxG,redW,31+d*.18,Y+1.2,92,.18,.26,.22);P(boxG,redW,31+d*.18,Y+1.11,91.86,.18,.1,.2)}
+P(stick,woodT,36,Y+1.35,92,.03,.55,.03).rotation.z=.6;P(boxG,mat(0xffd040),35.84,Y+1.58,92,.38,.07,.07).rotation.z=.6;
+P(brim,cyan,41,Y+1.3,92,.17,.45,.17);P(brim,dark,41,Y+1.57,92,.07,.08,.07)}
 
 // batch static scenery to keep the headset frame rate up
 {const groups={},keep=new Set(buttons);for(const o of scene.children.slice(mark)){if(!o.isMesh||o.set||keep.has(o))continue;const m=o.material,k=[m.type,m.color.getHex(),m.map?.uuid,m.opacity].join();(groups[k]||(groups[k]=[])).push(o)}
@@ -587,19 +645,13 @@ button('BACK TO LOBBY',36,Y+1.3,119+FAR,3.142,()=>go(36,Y,73),'#a10f0f').scale.s
 function shopStep(){shop.visible=H.z>136&&H.z<163;if(mode=='lobby'&&Math.abs(H.x-52)<.7&&Math.abs(H.z-70)<.5)go(36,Y,117+FAR)}
 
 // ---- upper spawn, glass, blast doors, computer, quests ----
-let up=true;
-slab(30,42,72.9,78,UPY-.2,UPY,steel3);for(const x of[30,41.8])slab(x,x+.2,72.9,78,UPY,.5,steel3);
-const glassW=slab(30.2,41.8,72.9,73,UPY,.5,basic(0x9fe8ff,{transparent:true,opacity:.22,depthWrite:false}));
-const breakSign=sign(['SMASH THE GLASS TO DROP IN'],4,.4,36,-1.95,72.85,3.142,'#9fe8ff');
+let up=false;
 let day=new Date().toDateString(),q={day,glass:0,door:0,room:0,claimed:0,xp:0};
 try{const o=JSON.parse(localStorage.getItem('echoape-q'));if(o)q=o.day==day?o:{...q,xp:o.xp|0}}catch(e){}
 const quests=sign(['QUESTS'],3,1.8,39.5,-2.3,60.12,0,'#8affc8');
-const showQ=()=>{const t=k=>q[k]?'[done] ':'[ ] ';quests.set(['DAILY QUESTS',t('glass')+'Smash the glass',t('door')+'Open a blast door',t('room')+'Use a room code',`Level ${1+(q.xp/3|0)}`]);try{localStorage.setItem('echoape-q',JSON.stringify(q))}catch(e){}};
+const showQ=()=>{const t=k=>q[k]?'[done] ':'[ ] ';quests.set(['DAILY QUESTS',t('door')+'Open a blast door',t('room')+'Use a room code',`Level ${1+(q.xp/3|0)}`]);try{localStorage.setItem('echoape-q',JSON.stringify(q))}catch(e){}};
 const done=k=>{q[k]=1;showQ()};
-button('Claim',39.5,-3.45,60.14,0,()=>{const n=q.glass+q.door+q.room;q.xp+=n-q.claimed;q.claimed=n;showQ()},'#164');showQ();
-function smash(){if(!glassW.o.visible)return;glassW.o.visible=breakSign.visible=false;solids.splice(solids.indexOf(glassW.c),1);burst(H.clone().setZ(73),50,glassW.o.material);done('glass');if(ac)for(const f of[2400,1700,3100])tone(f,300,ac.currentTime,.35,.25,ac.destination,'square')}
-glassW.o.fn=smash;buttons.push(glassW.o);
-function resetSpawn(){up=true;if(!glassW.o.visible){glassW.o.visible=breakSign.visible=true;solids.push(glassW.c)}}
+button('Claim',39.5,-3.45,60.14,0,()=>{const n=q.door+q.room;q.xp+=n-q.claimed;q.claimed=n;showQ()},'#164');showQ();
 const doors=[[12,70.5,12.35,68.6,1.571],[60,70.5,59.65,68.6,-1.571]].map(([x,z,bx,bz,ry])=>{const d=slab(x-.15,x+.15,z-1.5,z+1.5,Y,.5,mat(0x8a6a12));d.open=false;
  button('OPEN',bx,Y+1,bz,ry,()=>{d.open=!d.open;d.open?solids.splice(solids.indexOf(d.c),1):solids.push(d.c);if(d.open)done('door');if(ac)tone(70,45,ac.currentTime,1.2,.5,ac.destination,'sawtooth')},'#0a7a2a');return d});
 // room code keypad beside the terminal
@@ -610,9 +662,7 @@ key('JOIN',1,3,()=>{if(code){join(code);done('room')}});key('PUBLIC',2,3,()=>{jo
 // free gear machines
 for(const x of[22,49])button('FREE GEAR',x,Y+.75,61.05,0,()=>{look.h=Math.random()*HATS.length|0;look.g=Math.random()*SPECS.length|0;dress()},'#1f5fbf');
 function bunker(dt){if(mode=='lobby'){if(H.x<4.5){mode='explore';alive=0;go(16.5,-4,55.5);say('The mines',3)}else if(H.x>67.5)startInfection()}
- for(const d of doors)d.o.position.y+=((d.open?3.7:-1.75)-d.o.position.y)*Math.min(1,dt*3);
- if(!(H.x>30&&H.x<42&&H.z>72.9))up=false;
- if(up&&[H,...hands.filter(h=>h.pos).map(h=>h.pos)].some(p=>p.z<73.6&&p.y>UPY))smash()}
+ for(const d of doors)d.o.position.y+=((d.open?3.7:-1.75)-d.o.position.y)*Math.min(1,dt*3);}
 
 // ---- rounds, voice, loot, mining, vault, outfits ----
 const MAPS=[['HALLS',[10.5,0,16.5]],['OFFICES',[37.5,0,16.5]],['TUNNELS',[16.5,-4,55.5]]],TYPES=[['HOLLOW',1,1,1],['CRAWLER',1.35,1,.6],['BRUTE',.75,1.45,1.45]];
@@ -627,15 +677,20 @@ button('START',17.5,-3.1,60.1,0,()=>{const n=show();startRound(Math.random()*1e9
 const HUNTS=[['ENDLESS',4,0],['TIMED 2 MIN',4,120],['SWARM',8,0]],hunt={map:0,mode:0,on:false,left:0,got:0};
 const m0=scene.children.length,n0=solids.length;
 const picked=sign(['MAP'],5,1.2,36,-1,129.12,0,'#ffd36b');
-const showHunt=()=>picked.set(['Map: '+MAPS[hunt.map][0],'Mode: '+HUNTS[hunt.mode][0]]);showHunt();
+const showHunt=()=>picked.set(['Map: '+MAPS[hunt.map][0]+'   Mode: '+HUNTS[hunt.mode][0],'Monster: '+MONSTERS[kin][0]+'   Catches: '+best]);showHunt();
 sign(['MONSTER ROOM'],6,.8,36,.05,129.12,0,'#ff5040','#200808');
 sign(['1. CHOOSE A MAP'],3,.4,32.5,-1.9,129.12,0,'#fff');sign(['2. CHOOSE A MODE'],3,.4,39.5,-1.9,129.12,0,'#fff');
 MAPS.forEach(([n],i)=>button(n,32.5,-2.35-i*.5,129.15,0,()=>{hunt.map=i;showHunt()},'#246').scale.setScalar(2.2));
 HUNTS.forEach(([n],i)=>button(n,39.5,-2.35-i*.5,129.15,0,()=>{hunt.mode=i;showHunt()},'#822').scale.setScalar(2.2));
 button('START HUNT',36,-2.7,129.15,0,()=>startHunt(),'#164').scale.setScalar(3.5);
 button('LEAVE',36,-3.5,129.15,0,()=>go(36,Y,73),'#444').scale.setScalar(2);
-for(const x of[27,45]){const h=hollow(scene),q=new THREE.Quaternion().setFromAxisAngle(UP,Math.PI);pose(h,v(x,-1.9,130.5),q,[v(x+.5,-3,130.9),v(x-.5,-3,130.9)],1);halo(0xff2010,x,-2.5,129.2,3,3)}
+if(0)for(const x of[27,45]){const h=hollow(scene),q=new THREE.Quaternion().setFromAxisAngle(UP,Math.PI);pose(h,v(x,-1.9,130.5),q,[v(x+.5,-3,130.9),v(x-.5,-3,130.9)],1);halo(0xff2010,x,-2.5,129.2,3,3)}
 for(const o of scene.children.slice(m0))o.position.z+=FAR;for(const c of solids.slice(n0)){c[2]+=FAR;c[3]+=FAR}
+MONSTERS.forEach(([n,need,ab],i)=>{const x=[25.5,28,30.5,41.5,44,46.5][i],z=130.3,g=new THREE.Group();g.position.set(x,Y+.5,z);scene.add(g);
+ P(brim,dark,x,Y+.25,z,.85,.5,.85);P(brim,basic([0xff3030,0x9dff20,0xffa000,0xeeeeee,0x30e0ff,0xff1000][i]),x,Y+.52,z,.75,.03,.75);
+ const h=morph(hollow(g),i),q=new THREE.Quaternion().setFromAxisAngle(UP,Math.PI);pose(h,v(0,1.35,0),q,[v(.42,.35,.25),v(-.42,.35,.25)],1);
+ sign([n,'Ability: '+ab,need+' catches'],1.9,.75,x,-1.25,129.14,0,'#fff','#200808');
+ const b=button('CHOOSE',x,Y+.3,z+.9,0,()=>{if(best<need)return say(`${n} unlocks at ${need} catches. You have ${best}`,4);kin=i;try{localStorage.setItem('echoape-kin',i)}catch(e){}showHunt();say(`You are now the ${n}. Ability: ${ab}`,4)},'#640');b.scale.setScalar(2);block(x,z,.85,1)});
 function huntSpot(){const start=cell(v(MAPS[hunt.map][1][0],0,MAPS[hunt.map][1][2]));
  const ok=[];for(let x=0;x<24;x++)for(let z=0;z<20;z++){const k=kind(x,z);
   if((hunt.map==0?k=='y':hunt.map==1?(k=='o'||k=='h')&&z<9:z>11)&&!'#pxr'.includes(at(x,z))&&path(start,[x,z])&&Math.hypot(x*S-H.x,z*S-H.z)>8)ok.push([x,z])}
@@ -648,6 +703,11 @@ function huntStep(dt){if(mode!='monster'){hunt.on=false;return}if(!hunt.on||!HUN
 function startRound(id,m,k,left){lastRound=id;startInfection();round={id,m,k,left};go(...MAPS[m][1]);H.set(...MAPS[m][1]);H.y+=1;say(`${MAPS[m][0]}: survive the ${TYPES[k][0]}`,4)}
 function endRound(won){if(won){bag.scrap+=25;q.xp+=2;showQ();keep()}round=null;toLobby();say(won?'You survived! +25 scrap':'Round over',4)}
 slab(12,24.4,78,78.2,Y,.5,mat(0x8a8174));
+// market stall in the big hall
+sign(['MARKET'],5,.8,36,-.45,91.2,3.142,'#ffd040','#201408');sign(['CLIMBING COURSE'],6,.7,36,-.4,106,3.142,'#8affc8','#0a1a14');
+[['boots','SPEED BOOTS',60,'run and jump further'],['lucky','LUCKY PICK',100,'double ore loot'],['charge','QUICK CHARGE',150,'abilities recharge 2x']].forEach(([key,n,cost,info],i)=>{const x=31+i*5;
+ sign([n,info],2.4,.55,x,Y+2.25,91.35,3.142,'#fff','#14181c');
+ const b=button(bag[key]?'OWNED':cost+' scrap',x,Y+.65,91.5,3.142,()=>{if(bag[key])return say('You already own that');if(bag.scrap<cost)return say(`Need ${cost} scrap. Recycle ore to get it`);bag.scrap-=cost;bag[key]=1;keep();show();b.set(['OWNED']);say(`${n} bought`,4)},'#164');b.scale.setScalar(2.4)});
 // outfits bought with scrap
 [['No outfit',0],['Vest',20],['Hazmat',50],['Cape',90]].forEach(([n,c],i)=>button(bag.own.includes(i)?n:`${n} ${c}`,13+i*1.4,-2.3,77.9,3.142,()=>{if(!bag.own.includes(i)){if(bag.scrap<c)return say(`Need ${c} scrap`);bag.scrap-=c;bag.own.push(i)}look.s=i;dress();keep();show()},'#523').scale.setScalar(1.8));
 let grind=0;const cog=new THREE.Group();cog.position.set(24.02,-2.5,76.2);scene.add(cog);
@@ -681,7 +741,7 @@ function gather(dt,t){holdPick(dt);const pts=[H,...hands.filter(h=>h.pos).map(h=
  for(const p of pickups){if(!p.ore&&!p.placed){p.m.position.copy(centre(spot()));p.m.position.y-=.4;p.placed=1}
   if((p.wait-=dt)>0)continue;p.m.visible=true;p.m.rotation.y+=dt;
   if(!tapped.delete(p)&&!pts.some(a=>a.distanceTo(p.m.position)<(p.ore?.9:.8))||t-p.last<.7)continue;p.last=t;if(p.ore)swing=1;
-  if(p.ore){burst(p.m.position,6,p.m.material);if(--p.hp>0)continue;p.hp=3;bag.loot+=bag.pick;say(`Mined ${bag.pick} loot`)}else if(p.card){bag.card=1;say('Keycard found! Take it to the vault',4)}else{bag.loot++;say('Loot +1. Recycle it in the lobby')}
+  if(p.ore){burst(p.m.position,6,p.m.material);if(--p.hp>0)continue;p.hp=3;const got=bag.pick*(bag.lucky?2:1);bag.loot+=got;say(`Mined ${got} loot`)}else if(p.card){bag.card=1;say('Keycard found! Take it to the vault',4)}else{bag.loot++;say('Loot +1. Recycle it in the lobby')}
   p.m.visible=false;p.wait=60;keep();show()}}
 // positional voice chat
 button('MIC',20,-2.3,77.9,3.142,async()=>{try{sound();if(mic){const t=mic.getAudioTracks()[0];t.enabled=!t.enabled;say(t.enabled?'Mic on':'Mic muted')}else{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});say('Mic on')}}catch(e){say('Microphone blocked or unavailable',4)}},'#046').scale.setScalar(1.8);
@@ -789,9 +849,9 @@ function join(n){room=n;const old=peer;peer=null;old?.destroy();Object.keys(othe
     c.on('close',()=>{if(p==peer&&tries++<5)setTimeout(()=>join(room),500+Math.random()*1500)})});p.on('error',()=>status='room full or unreachable')})}
 const nums=(a,n)=>Array.isArray(a)&&a.length==n&&a.every(Number.isFinite);
 function receive(d,id){if(!d||!nums(d.p,7)||!nums(d.l,3)||!nums(d.r,3)||!nums(d.k,6))return false;
- const[c,h,g,n,best,state]=d.k.map(x=>Math.max(0,x|0));let o=others[id];const evil=state==1,sig=[c,h,g,n,evil,d.s]+'';
+ const[c,h,g,n,best,state]=d.k.map(x=>Math.max(0,x|0));let o=others[id];const evil=state==1,mk=MONSTERS[d.mk|0]?d.mk|0:0,sig=[c,h,g,n,evil,d.s,mk]+'';
  if(!o||o.sig!=sig){forget(id);const l={c:c%7,h:h%5,g:g%SPECS.length,s:(d.s|0)%4},root=new THREE.Group();scene.add(root);const tag=new THREE.Sprite(new THREE.SpriteMaterial({map:text([nameOf(n)],1,.2)}));tag.scale.set(.75,.15,1);root.add(tag);
-  o=others[id]={sig,m:monkey(l,scene,evil),mm:monkey(l,mirror,evil),root,tag,n}}
+  o=others[id]={sig,m:monkey(l,scene,evil),mm:monkey(l,mirror,evil),root,tag,n};if(evil){morph(o.m,mk);morph(o.mm,mk)}}
  Object.assign(o,{d,best,state,seen:performance.now()});
  if(Array.isArray(d.rd)&&d.rd[0]!==lastRound&&mode=='lobby')startRound(d.rd[0],(d.rd[1]|0)%3,(d.rd[2]|0)%3,Math.min(120,+d.rd[3]||0));return true}
 let sent=0,boardT=0;
@@ -809,9 +869,9 @@ function social(dt){const t=performance.now()/1000,hp=headPos(),hq=headQuat(),xr
  for(const id in others){const o=others[id],d=o.d;if(t*1000-o.seen>6000){forget(id);continue}
   const p=v(d.p[0],d.p[1],d.p[2]),cur=o.m.head.position.lengthSq()?o.m.head.position.clone().lerp(p,.35):p,shift=cur.clone().sub(p),h=[d.l,d.r].map(a=>v(...a).add(shift)),q=new THREE.Quaternion(...d.p.slice(3)).normalize();
   const hr=nums(d.q,8)?[0,4].map(i=>new THREE.Quaternion(...d.q.slice(i,i+4)).normalize()):null,hc=nums(d.f,6)?d.f:null;
-  pose(o.m,cur,q,h,t,hr,hc);pose(o.mm,cur,q,h,t,hr,hc);o.mm.root.visible=inGlass(cur);for(const m of[o.m,o.mm])m.arms.forEach((a,i)=>a.arm.visible=a.hand.visible=!((d.x|0)>>i&1));o.tag.position.set(cur.x,cur.y+.65,cur.z)}
+  pose(o.m,cur,q,h,t,hr,hc);pose(o.mm,cur,q,h,t,hr,hc);o.mm.root.visible=inGlass(cur);for(const m of[o.m,o.mm])m.arms.forEach((a,i)=>a.arm.visible=a.hand.visible=!((d.x|0)>>i&1));o.tag.position.set(cur.x,cur.y+.65,cur.z);o.m.root.visible=o.tag.visible=!d.vn}
  for(const h of hands)if(xr&&h.g.visible){const w=h.pos||h.g.getWorldPosition(v(0,0,0));const b=buttons.find(b=>b.position.distanceTo(w)<.22);if(b&&h.touch!=b)press(b);h.touch=b}
- if((sent+=dt)>.066&&conns.length){sent=0;const r=x=>Math.round(x*1000)/1000,pack={s:look.s|0,pid:peer?.id,vt:vote,rd:round?[round.id,round.m,round.k,round.left]:0,x:lost[0]+2*lost[1],p:[...hp.toArray(),...hq.toArray()].map(r),q:rot.flatMap(o=>(o||yq).toArray()).map(r),f:curl.map(r),l:hs[0].toArray().map(r),r:hs[1].toArray().map(r),k:[look.c,look.h,look.g,look.n,best,mode=='monster'?1:mode=='explore'?2:mode=='infect'?3:0]};
+ if((sent+=dt)>.066&&conns.length){sent=0;const r=x=>Math.round(x*1000)/1000,pack={s:look.s|0,mk:kin,vn:vanish>0?1:0,pid:peer?.id,vt:vote,rd:round?[round.id,round.m,round.k,round.left]:0,x:lost[0]+2*lost[1],p:[...hp.toArray(),...hq.toArray()].map(r),q:rot.flatMap(o=>(o||yq).toArray()).map(r),f:curl.map(r),l:hs[0].toArray().map(r),r:hs[1].toArray().map(r),k:[look.c,look.h,look.g,look.n,best,mode=='monster'?1:mode=='explore'?2:mode=='infect'?3:0]};
   for(const c of conns)if(c.open)c.send(pack)}
  if((boardT+=dt)>1){boardT=0;const list=[[nameOf(look.n)+' (you)',best],...Object.values(others).map(o=>[nameOf(o.n),o.best])].sort((a,b)=>b[1]-a[1]).slice(0,5);
   board.set(['TOP HOLLOWS (catches)',...list.map(([n,b],i)=>`${i+1}. ${n}  ${b}`)]);term.set([nameOf(look.n),`Room ${room}: ${status}`,`Players: ${1+Object.keys(others).length}/20`,`Turn: ${turnDeg}°  Sound: ${muted?'off':'on'}`])}
@@ -830,8 +890,8 @@ const spot=()=>{let c;do c=[Math.random()*24|0,Math.random()*19|0];while('#px'.i
 const centre=c=>v((c[0]+.5)*S,floorY((c[1]+.5)*S,c[1])+1,(c[1]+.5)*S);
 // can a Hollow's hands or body reach this head?
 const touches=(pts,head)=>pts.some((p,i)=>Math.hypot(p.x-head.x,p.z-head.z)<(i?.6:.9)&&p.y-head.y<.7&&head.y-p.y<1.1);
-const myPoints=()=>[H,...hands.filter(h=>renderer.xr.isPresenting&&h.pos).map(h=>h.pos),...(me.evil?[blade(me)]:[])];
-function caughtOne(who){best++;hunt.got++;save();say(`You caught ${who}!  Total: ${best}`);if(ac){tone(420,90,ac.currentTime,.8,.4,ac.destination,'sawtooth')}}
+const myPoints=()=>[H,...hands.filter(h=>renderer.xr.isPresenting&&h.pos).map(h=>h.pos),...(me.evil&&me.scythe?.visible?[blade(me)]:[])];
+function caughtOne(who){best++;hunt.got++;save();const won=MONSTERS.find(m=>m[1]==best);say(won?`NEW MONSTER UNLOCKED: ${won[0]}!`:`You caught ${who}!  Total: ${best}`,won?5:3);if(ac){tone(420,90,ac.currentTime,.8,.4,ac.destination,'sawtooth')}}
 // practice monkeys, for when nobody else is exploring
 function runBots(dt,t,wanted){
  const count=wanted?hunt.on?HUNTS[hunt.mode][1]:4:0,place=()=>centre(hunt.on?huntSpot():spot());
@@ -840,7 +900,8 @@ function runBots(dt,t,wanted){
  for(const b of bots){
   if(b.out>0){if((b.out-=dt)<=0){b.p.copy(place());b.next=null}b.m.root.visible=false;continue}
   b.m.root.visible=true;
-  const from=cell(b.p),near=Math.hypot(b.p.x-H.x,b.p.z-H.z)<9;
+  if(b.ice>0){b.ice-=dt;if(touches(myPoints(),b.p))catchBot(b);continue}
+  const from=cell(b.p),near=!(vanish>0)&&Math.hypot(b.p.x-H.x,b.p.z-H.z)<9;
   if(!b.next||Math.hypot(b.next.x-b.p.x,b.next.z-b.p.z)<.15){
    const ways=[[1,0],[-1,0],[0,1],[0,-1]].map(([a,c])=>[from[0]+a,from[1]+c]).filter(c=>!'#pxr'.includes(at(...c))).map(centre);
    // run away when the Hollow is close, otherwise wander
@@ -850,7 +911,27 @@ function runBots(dt,t,wanted){
   const q=new THREE.Quaternion().setFromAxisAngle(UP,Math.atan2(-d.x,-d.z));
   pose(b.m,b.p,q,[-1,1].map(a=>v(a*.27,-.36,-.4+Math.sin(t*9)*.22*a).applyQuaternion(q).add(b.p)),t);
   if(touches(myPoints(),b.p)){b.out=8;caughtOne('a monkey')}}}
-function monster(dt,t){huntStep(dt);cog.rotation.x+=dt*(grind>0?12:.6);grind-=dt;
+let cool=0,vanish=0,scent=0;const marks=[];
+const abBtn=document.createElement('button');abBtn.style.cssText='display:none;position:fixed;right:16px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:5';document.body.appendChild(abBtn);abBtn.onclick=()=>{usePower();abBtn.blur()};
+const catchBot=b=>{b.out=8;b.ice=0;burst(b.p,12);caughtOne('a monkey')};
+// step toward a point without going through walls
+function lunge(dx,dz,dist){let x=H.x,z=H.z;const y=floorY(z,Math.floor(z/S));for(let i=0;i<dist*4;i++){const ny=floorY(z+dz*.25,Math.floor((z+dz*.25)/S));if(!can(x+dx*.25,z+dz*.25,ny,ny))break;x+=dx*.25;z+=dz*.25}go(x,floorY(z,Math.floor(z/S)),z);H.copy(headPos())}
+function usePower(){if(mode!='monster'||cool>0)return;const[,,ab,cd]=MONSTERS[kin];cool=cd*(bag.charge?.5:1);
+ const live=bots.filter(b=>!(b.out>0)),near=live.slice().sort((a,b)=>flatDist(a.p,H)-flatDist(b.p,H))[0],f=F.clone().setY(0).normalize();
+ if(ac)tone(kin==5?130:300,kin==5?40:700,ac.currentTime,kin==5?1.5:.4,.5,ac.destination,'sawtooth');
+ if(kin==0){scent=6;say('SCENT: you can see every monkey',3)}
+ if(kin==1){lunge(f.x,f.z,7);say('POUNCE!',1)}
+ if(kin==2){let n=0;for(const b of live)if(flatDist(b.p,H)<4.5){catchBot(b);n++}for(const id in others){const o=others[id];if(o.state>=2&&flatDist(v(...o.d.p.slice(0,3)),H)<4.5){caughtOne(nameOf(o.n));n++}}burst(H.clone().setY(H.y-.9),40,mat(0x8a7a66));say(n?`SLAM! Caught ${n}`:'SLAM! Nobody close enough',2)}
+ if(kin==3){vanish=8;me.root.visible=false;say('VANISH: monkeys cannot see you',3)}
+ if(kin==4){if(!near){cool=1;return say('Nobody to blink to',2)}const d=near.p.clone().sub(H).setY(0).normalize();let x=near.p.x-d.x*1.3,z=near.p.z-d.z*1.3;if(!can(x,z,floorY(z,Math.floor(z/S)))){x=near.p.x;z=near.p.z}go(x,floorY(z,Math.floor(z/S)),z);H.copy(headPos());say('BLINK!',1)}
+ if(kin==5){for(const b of live)b.ice=6;say('ROAR! The monkeys are frozen',3)}}
+function powerStep(dt){if(mode!='monster'){cool=vanish=scent=0}else{cool=Math.max(0,cool-dt);if(keys.KeyE)usePower()}
+ if(vanish>0){vanish-=dt;if(vanish<=0){vanish=0;me.root.visible=true}}
+ scent-=dt;while(marks.length<bots.length){const o=new THREE.Sprite(new THREE.SpriteMaterial({color:0xff2020,depthTest:false,transparent:true}));o.scale.set(.3,.3,1);o.renderOrder=8;scene.add(o);marks.push(o)}
+ marks.forEach((o,i)=>{const b=bots[i];o.visible=scent>0&&!!b&&!(b.out>0);if(o.visible)o.position.set(b.p.x,b.p.y+.6,b.p.z)});
+ abBtn.style.display=playing&&mode=='monster'&&!renderer.xr.isPresenting?'block':'none';
+ if(mode=='monster'){const t=MONSTERS[kin][2]+(cool>0?` (${Math.ceil(cool)})`:' [E]');if(abBtn.textContent!=t)abBtn.textContent=t}}
+function monster(dt,t){huntStep(dt);powerStep(dt);cog.rotation.x+=dt*(grind>0?12:.6);grind-=dt;
  const runners=Object.values(others).some(o=>o.state>=2);
  runBots(dt,t,mode=='monster'&&!runners);
  if(mode!='lobby')alive+=dt;
@@ -876,7 +957,7 @@ onblur=()=>{for(const k in keys)keys[k]=0;mx=my=0};
 
 // ---- portals ----
 function portals(){if(mode!='lobby'||H.z>=61)return;
- if(Math.abs(H.x-27)<1.2){go(36,Y,135+FAR);say('Choose your map and game mode',4)}
+ if(Math.abs(H.x-27)<1.2){go(36,Y,135+FAR);showHunt();say('Choose your monster, map and game mode',4)}
  else if(Math.abs(H.x-45)<1.2){mode='explore';alive=0;go(10.5,0,16.5)}}
 // ---- monster AI: patrol, search, chase ----
 const LV=[{name:'EASY',n:1,speed:.75,sight:9,fov:.6,hear:5,memory:4},{name:'NORMAL',n:2,speed:1,sight:13,fov:.35,hear:8,memory:8},{name:'HARD',n:3,speed:1.2,sight:18,fov:0,hear:12,memory:14}];
@@ -933,12 +1014,12 @@ renderer.setAnimationLoop((time,frame)=>{xrFrame=frame;const dt=Math.min(clock.g
  let ix=mx+(keys.KeyD||0)-(keys.KeyA||0),iz=my+(keys.KeyS||0)-(keys.KeyW||0),turn=0;
  const s=renderer.xr.getSession();if(s)for(const src of s.inputSources){const a=src.gamepad?.axes;if(!a||a.length<4)continue;
   if(src.handedness=='right')turn=a[2];if(src.handedness=='right'){const c=!!src.gamepad.buttons[3]?.pressed;if(c&&!clicked&&calibrate())say('Height reset');clicked=c}
-  if(src.gamepad.buttons[5]?.pressed&&mode!='lobby')toLobby()}
+  if(src.gamepad.buttons[5]?.pressed&&mode!='lobby')toLobby();if(src.gamepad.buttons[4]?.pressed)usePower()}
  if(!s&&!needsCalibrate){heightOffset=0;needsCalibrate=true;settle()}
  if(keys.KeyL&&mode!='lobby')toLobby();
  H.copy(headPos());F.set(0,0,-1).applyQuaternion(headQuat());
  if(Math.abs(turn)>.7&&!turned){const a=-Math.sign(turn)*turnDeg*Math.PI/180,o=rig.position.clone().sub(H).applyAxisAngle(v(0,1,0),a);rig.position.x=H.x+o.x;rig.position.z=H.z+o.z;rig.rotation.y+=a;turned=true;vel.applyAxisAngle(v(0,1,0),a);hist=[];for(const h of hands){h.pos=null;h.touching=false}}else if(Math.abs(turn)<.3)turned=false;
- if(s&&mode!='spectate')gorilla(dt);const len=s||mode=='spectate'||(lost[0]&&lost[1])?0:Math.hypot(ix,iz);if(len>.1){const k=(keys.ShiftLeft||keys.ShiftRight?3.4:2.2)*dt/Math.max(1,len),yaw=Math.atan2(-F.x,-F.z),c=Math.cos(yaw),n=Math.sin(yaw),dx=(ix*c+iz*n)*k,dz=(iz*c-ix*n)*k;
+ if(s&&mode!='spectate')gorilla(dt);const len=s||mode=='spectate'||(lost[0]&&lost[1])?0:Math.hypot(ix,iz);if(len>.1){const k=(keys.ShiftLeft||keys.ShiftRight?3.4:2.2)*(bag.boots?1.3:1)*dt/Math.max(1,len),yaw=Math.atan2(-F.x,-F.z),c=Math.cos(yaw),n=Math.sin(yaw),dx=(ix*c+iz*n)*k,dz=(iz*c-ix*n)*k;
   const y=rig.position.y;let px=H.x,pz=H.z;if(can(px+dx,pz,up?-4:y,y))px+=dx;if(can(px,pz+dz,up?-4:y,y))pz+=dz;rig.position.x+=px-H.x;rig.position.z+=pz-H.z;H.x=px;H.z=pz;
   step+=Math.hypot(dx,dz);if(step>.8&&ac){step=0;tone(110,50,ac.currentTime,.12,.18,ac.destination,'triangle')}}
  const cx=Math.floor(H.x/S),cz=Math.floor(H.z/S);if(!s&&mode!='spectate'&&open(cx,cz))rig.position.y=up?-1.8:floorY(H.z,cz);
