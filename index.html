@@ -39,6 +39,21 @@ const MAP=[
 "#vv#bbbbbbbbbbbbbbbb#vv#",
 "####bbbbbbbbbbbbbbbb####",
 "##########rrrr##########",
+"########################",
+"########################",
+"########################",
+"########################",
+"########################",
+"########################",
+"########################",
+"##bbbbbbbbbbbbbbbbbbbb##",
+"##bbbbbbbbbbbbbbbbbbbb##",
+"##bbbbbbbbbbbbbbbbbbbb##",
+"##bbbbbbbbbbbbbbbbbbbb##",
+"##bbbbbbbbbbbbbbbbbbbb##",
+"##bbbbbbbbbbbbbbbbbbbb##",
+"##bbbbbbbbbbbbbbbbbbbb##",
+"##bbbbbbbbbbbbbbbbbbbb##",
 "########################"];
 const S=3,at=(x,z)=>(MAP[z]||'')[x]||'#',open=(x,z)=>at(x,z)!='#';
 const floorY=(wz,z)=>z<9?0:z>11?-4:-4*Math.min(1,Math.max(0,(wz-27)/9));
@@ -461,6 +476,35 @@ for(const list of Object.values(groups)){const data={position:[],normal:[],uv:[]
 const flakes=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(Array.from({length:1200},(_,i)=>i%3==0?19+R()*34:i%3==1?Y+R()*4.4:60+R()*18),3)),new THREE.PointsMaterial({color:0xffffff,size:.05}));scene.add(flakes);
 function snowFall(dt){const a=flakes.geometry.attributes.position;for(let i=0;i<a.count;i++){let y=a.getY(i)-dt*.4;if(y<Y)y+=4.4;a.setY(i,y)}a.needsUpdate=true}
 
+// ---- the ape shop: a second hall just for cosmetics ----
+const shop=new THREE.Group();scene.add(shop);
+{const W=(m,x,y,z,a,b,c,g=boxG)=>part(g,m,x,y,z,a,b,c,shop),neon=basic(0x40b8ff),gold2=new THREE.MeshLambertMaterial({color:0xffc830,emissive:0x5a3c00}),coin=mat(0xd8a820);
+const words=(t,w,x,y,z,ry=0)=>shop.add(sign([t],w,w/5,x,y,z,ry,'#6fd0ff','#101418'));
+W(snowM,36,Y+.005,114,60,.01,24);W(redW,36,Y+.015,114,3,.01,22);W(redW,36,Y+.02,114,44,.01,3);
+for(const y of[.9,3.3]){W(neon,36,Y+y,102.05,60,.04,.02);W(neon,36,Y+y,125.95,60,.04,.02)}
+for(const z of[105,110,118,123])for(let i=0;i<60;i++){const x=7+i,y=-.2-Math.sin((i%8)/8*Math.PI)*.4;W(bulbs[i%5],x,y,z,.07,.1,.07,low);W(dark,x,y+.09,z,1.02,.012,.012)}
+words('APE SHOP',9,36,-1,102.1);words('HATS',4,18,-1.3,102.1);words('GLASSES',4,54,-1.3,102.1);words('FUR COLOR',5,36,-1,125.9,3.142);
+// golden ape floating over a pile of coins
+W(coin,36,Y,112,2.2,.5,2.2,low);for(let i=0;i<80;i++){const a=R()*6.28,r=R()*2.2;W(gold2,36+Math.cos(a)*r,Y+.5*Math.max(0,1-r/2.2)+.04,112+Math.sin(a)*r,.13,.03,.13,brim)}
+const idol=new THREE.Group();idol.position.set(36,Y+.5,112);idol.scale.setScalar(1.8);shop.add(idol);
+const h=new THREE.Mesh(apeHead,[gold2,gold2,gold2]),b=new THREE.Mesh(apeBody,[gold2,gold2,gold2]);h.position.y=b.position.y=1.3;h.rotation.y=b.rotation.y=Math.PI;idol.add(h,b);
+part(brim,gold2,0,1.56,0,.27,.03,.27,idol);part(brim,gold2,0,1.66,0,.16,.18,.16,idol);part(brim,redW,0,1.6,0,.165,.05,.165,idol);
+halo(0xffb020,36,Y+1.8,112,5,5,0,0,.35);block(36,112,2,3);
+// display stands: tap a button to wear it
+const bust=(x,z,ry,k,n,name)=>{W(dark,x,Y+.5,z,.6,1,.6,brim);W(neon,x,Y+1.02,z,.62,.04,.62,brim);
+ const g=new THREE.Group();g.position.set(x,Y+1.4,z);g.rotation.y=ry;shop.add(g);g.add(new THREE.Mesh(apeHead,[mat(COLORS[1]),apeSkin,silver]));
+ for(const d of[-1,1])part(low,amber,d*.06,-.006,-.225,.03,.027,.014,g);if(k=='h'){const c=new THREE.Group();c.position.y=.07;g.add(c);hat(n,c)}else{const c=new THREE.Group();c.position.z=n>2?-.05:-.012;g.add(c);specs(n,c)}
+ button(name,x,Y+.65,z+(ry?.45:-.45),ry?0:3.142,wear(k,n),'#1f5fbf').scale.setScalar(2);block(x,z,.35,1.2)};
+HATS.forEach((n,i)=>bust(12+i*3.4,106,Math.PI,'h',i,n));SPECS.forEach((n,i)=>bust(46+i*3.4,106,Math.PI,'g',i,n));
+COLORS.forEach((c,i)=>{const x=24+i*4;W(dark,x,Y+.4,122,.5,.8,.5,brim);const o=W(mat(c),x,Y+1.15,122,.32,.32,.32,low);o.fn=wear('c',i);buttons.push(o)});
+// christmas trees in the corners
+for(const[x,z]of[[9,104.5],[63,104.5],[9,123],[63,123]]){for(let i=0;i<4;i++)W(green,x,Y+.8+i*.55,z,1.2-i*.24,1,1.2-i*.24,spike);for(let i=0;i<20;i++){const k=R(),a=R()*6.28,r=(1-k)*.95+.12;W(bulbs[i%5],x+Math.cos(a)*r,Y+.5+k*2.2,z+Math.sin(a)*r,.06,.06,.06,low)}block(x,z,.9,3)}}
+// the way in and out
+for(const[x,z]of[[52,70]]){for(const d of[-1,1])P(boxG,green,x+d*.9,Y+1.3,z,.25,2.6,.25);P(boxG,green,x,Y+2.7,z,2.05,.3,.3);halo(0x40b8ff,x,Y+1.3,z,2,2.8,0,0,.7)}
+sign(['APE SHOP','walk in'],2,.8,52,Y+3.1,70.2,0,'#6fd0ff','#101418');
+button('BACK TO LOBBY',36,Y+1.3,119,3.142,()=>go(36,Y,73),'#a10f0f').scale.setScalar(3);
+function shopStep(){shop.visible=H.z>95;if(mode=='lobby'&&Math.abs(H.x-52)<.7&&Math.abs(H.z-70)<.5)go(36,Y,117)}
+
 // ---- upper spawn, glass, blast doors, computer, quests ----
 const UPY=Y+2.2,steel3=mat(0x59646b);let up=true;
 const slab=(x0,x1,z0,z1,y0,y1,m)=>{const o=P(boxG,m,(x0+x1)/2,(y0+y1)/2,(z0+z1)/2,x1-x0,y1-y0,z1-z0),c=[x0,x1,z0,z1,y0,y1];solids.push(c);return{o,c}};
@@ -785,7 +829,7 @@ renderer.setAnimationLoop((time,frame)=>{xrFrame=frame;const dt=Math.min(clock.g
  if((msgT-=dt)<0)msg.textContent='';
  playing=menu.style.display=='none';if(playing){portals();infect(dt,time/1000);bunker(dt);game(dt,time/1000);monster(dt,time/1000);dread(dt)}social(dt);headsetText();
  homeBtn.style.display=playing&&!s&&mode!='lobby'?'block':'none';
- sky.intensity=mode=='lobby'?1.5:.55;flakes.visible=mode=='lobby';if(flakes.visible)snowFall(dt);
+ sky.intensity=mode=='lobby'?1.5:.55;flakes.visible=mode=='lobby';if(flakes.visible)snowFall(dt);shopStep();
  fl=Math.random()<.05?(Math.random()<.5?.1:1):fl;U.fl.value=fl;fm.color.setScalar(.2+.8*fl);U.head.value.copy(H);U.dir.value.copy(F);
  if(hum){let d=99;for(const l of lamps)d=Math.min(d,Math.hypot(l.x-H.x,l.z-H.z));hum.gain.value=.015+.11/(1+d*d*.3)}
  renderer.render(scene,camera)});
